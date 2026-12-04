@@ -129,6 +129,12 @@ platform code, tools and conventions are the same.
   and red near breaking; the cast strip (pale/green/gold, `Near`..`Far` metres out) and its mark lie on the water;
   dark species outlines swim under it (the big ones out in the gold), one darts to the float on a bite and becomes
   the hooked fish; a landed fish is swung up and held over the angler with a rarity glow. A record still opens its card.
+- Android / Google Play (`docs/ANDROID.md`): `Tools/android-build.sh` builds the signed App Bundle in Unity batch
+  mode from a second worktree (`../reelempire-android`; never with the project open in an Editor: the AdMob resolver's
+  dialog would stall it) (`BuildScript.BuildAndroid`, settings and icons in `Editor/ProjectSetup.cs`; upload key in
+  `~/.android-keys`, never in the repo). Android-only code is behind `#if UNITY_ANDROID && !UNITY_EDITOR` (AdMob, RevenueCat's `goog_` key, reminders,
+  haptics, share, Play review link); Apple-only Settings rows are hidden with a runtime platform check; `Hud.Back`
+  answers the back button. Keep the iOS build unchanged.
 - Not done yet (see DESIGN.md milestones): the privacy and support pages, App Store Connect setup.
 
 ## Verify every change

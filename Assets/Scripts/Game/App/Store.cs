@@ -27,7 +27,7 @@ namespace ReelEmpire.Game
 
     /// <summary>
     /// Buying things. On an iPhone or iPad (development builds too) purchases go through the App Store by way of
-    /// RevenueCat (the package defines REELEMPIRE_REVENUECAT; see docs/STORE.md; TestFlight uses the sandbox). In the
+    /// RevenueCat, on Android through Google Play (docs/ANDROID.md) (the package defines REELEMPIRE_REVENUECAT; see docs/STORE.md; TestFlight uses the sandbox). In the
     /// Editor a test store grants at once so the shop can be tried; a device without a working store sells nothing,
     /// never gives for free.
     /// Every grant goes through <see cref="Sim.Grant"/>, once per App Store transaction, and a purchase is noted
@@ -62,9 +62,12 @@ namespace ReelEmpire.Game
 
         /// <summary>The test store is in use (the Editor): purchases are pretend.</summary>
         public static bool Testing { get { return Current is TestStore; } }
+
+        /// <summary>The store the player buys from, for messages: Google Play on Android, else the App Store.</summary>
+        public static string StoreName { get { return Application.platform == RuntimePlatform.Android ? "Google Play" : "the App Store"; } }
         public static bool Available { get { return Current.Ready; } }
 
-        /// <summary>The App Store's price in the player's own currency; until it has loaded, "..." (the fallback US
+        /// <summary>The store's price in the player's own currency; until it has loaded, "..." (the fallback US
         /// price only in the test store, where nothing is charged).</summary>
         public static string Price(ProductDef p) { var s = Current.Price(p.Id); return !string.IsNullOrEmpty(s) ? s : Testing ? p.FallbackPrice : "..."; }
 
@@ -72,7 +75,7 @@ namespace ReelEmpire.Game
 
         public static void Buy(ProductDef p, Action<bool, string> done)
         {
-            if (!Available) { done(false, "The shop can't reach the App Store right now. Check your connection and try again."); return; }
+            if (!Available) { done(false, "The shop can't reach " + StoreName + " right now. Check your connection and try again."); return; }
             if (_buying) { done(false, "A purchase is already under way"); return; }
             var sim = GameRoot.Sim;
             if (p.Once && sim.Owns(p.Id)) { done(false, "You already own this"); return; }
@@ -109,7 +112,7 @@ namespace ReelEmpire.Game
             Current.Restore(n =>
             {
                 if (n > 0) GameRoot.Instance.Save();
-                done(n < 0 ? "Couldn't reach the App Store. Try again in a moment." : n == 0 ? "Nothing to restore: one-time purchases you own are already here" : n == 1 ? "1 purchase restored" : n + " purchases restored");
+                done(n < 0 ? "Couldn't reach " + StoreName + ". Try again in a moment." : n == 0 ? "Nothing to restore: one-time purchases you own are already here" : n == 1 ? "1 purchase restored" : n + " purchases restored");
             });
         }
 
@@ -155,9 +158,15 @@ namespace ReelEmpire.Game
     /// </summary>
     public sealed class RevenueCatStore : IStore
     {
-        /// <summary>RevenueCat, project ReelEmpire, API keys: the Apple App Store public SDK key (made to ship in the app).</summary>
-        public const string ApiKey = "appl_xgyfoNiRryLtwIMorPomnMVRwDD"; // public by design (ships in the app)
-        public static bool Configured { get { return ApiKey.StartsWith("appl_") && !ApiKey.Contains("REPLACE"); } }
+        /// <summary>RevenueCat, project ReelEmpire, API keys: the Apple App Store (appl_...) and Google Play (goog_...)
+        /// public SDK keys. Public by design (made to ship in the app).</summary>
+        public const string AppleKey = "appl_xgyfoNiRryLtwIMorPomnMVRwDD", GoogleKey = "goog_RPsmaXdSjNnbbxrlYYOCFLdkpkd";
+#if UNITY_ANDROID
+        public const string ApiKey = GoogleKey;
+#else
+        public const string ApiKey = AppleKey;
+#endif
+        public static bool Configured { get { return (ApiKey.StartsWith("appl_") || ApiKey.StartsWith("goog_")) && !ApiKey.Contains("REPLACE"); } }
 
         Purchases _purchases;
         bool _booted;                               // Purchases configures itself in its Start(); calls before that fail
@@ -209,7 +218,8 @@ namespace ReelEmpire.Game
             UnityEngine.Object.DontDestroyOnLoad(go);
             go.SetActive(false);
             s._purchases = go.AddComponent<Purchases>();
-            s._purchases.revenueCatAPIKeyApple = ApiKey;
+            s._purchases.revenueCatAPIKeyApple = AppleKey;
+            s._purchases.revenueCatAPIKeyGoogle = GoogleKey;   // the SDK picks the key for the platform it runs on
             s._purchases.useRuntimeSetup = false;
             s._purchases.productIdentifiers = Ids;
             s._purchases.listener = go.AddComponent<Listener>();

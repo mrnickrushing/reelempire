@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace ReelEmpire.Game
 {
     /// <summary>The full screens behind the round buttons in the bottom corners: the species book, the awards, the
-    /// shop and the settings (sound, reminders, the account, Game Center, starting over).</summary>
+    /// shop and the settings (sound, reminders, the account, Game Center, starting over; Apple's services are left out on Android).</summary>
     public sealed partial class Hud
     {
         enum Page { None, Book, Awards, Shop, Settings, Harbours, Today, Crew, Season, Derby, Orders, Research, Guide, Collections }
@@ -408,7 +408,7 @@ namespace ReelEmpire.Game
                     done && !claimed ? (Action)(() => { if (S.ClaimDerbyGoal(k)) { Sfx.Play("claim", 0.8f); GameRoot.Instance.Save(); ShowDerby(); } }) : null, claimed ? "DONE" : null, done && !claimed);
             }
             y = Heading(y, "THE TABLE  (1st 100 gems + 5 tokens · top 3: 60 + 5 · top 10: 30 + 3 · top 25: 15 + 1 · everyone: 5 + 1)");
-            var fair = Ui.Label("Fair", _list, "The other skippers are part of the game, not real players. For real ones, see the Game Center leaderboard in MORE.", 22, Ui.Dim, TextAnchor.MiddleLeft, false); fair.rectTransform.Band(true, y, 36, 10); y -= 44;
+            var fair = Ui.Label("Fair", _list, "The other skippers are part of the game, not real players." + (Android ? "" : " For real ones, see the Game Center leaderboard in MORE."), 22, Ui.Dim, TextAnchor.MiddleLeft, false); fair.rectTransform.Band(true, y, 36, 10); y -= 44;
             double frac = 1 - s.DerbyLeft / (3 * 86400.0);
             var table = new List<KeyValuePair<string, long>>();
             for (int i = 0; i < Sim.DerbyRivals; i++) table.Add(new KeyValuePair<string, long>(Sim.RivalNames[i], s.RivalScore(s.DerbyIndex, i, frac)));
@@ -602,10 +602,13 @@ namespace ReelEmpire.Game
                 y = Entry(y, Ui.Art("gem"), Color.white, prod.Name, prod.Blurb, Store.Price(prod), Ui.Green,
                     () => Store.Buy(pr, (ok, msg) => { Toast(msg); if (ok) Sfx.Play("confirm"); if (_screen == Page.Shop) ShowShop(); }));
             }
-            y = Entry(y, Ui.Ic("cart"), Ui.Ink, "Restore purchases", "Bring back what this Apple Account has bought once.", "RESTORE", Ui.Blue, () => Store.Restore(msg => { Toast(msg); if (_screen == Page.Shop) ShowShop(); }));
+            y = Entry(y, Ui.Ic("cart"), Ui.Ink, "Restore purchases", "Bring back what this " + (Android ? "Google account" : "Apple Account") + " has bought once.", "RESTORE", Ui.Blue, () => Store.Restore(msg => { Toast(msg); if (_screen == Page.Shop) ShowShop(); }));
             var note = Ui.Label("Note", _list, "No forced ads: one only plays when you tap for it (a Tide Boost, a second DOUBLE, a wrench). Everything can be earned by playing.", 26, Ui.Dim, TextAnchor.MiddleCenter, false); note.rectTransform.Band(true, y, 60);
             EndList(-y + 70);
         }
+
+        /// <summary>Running on Android: Apple-only rows (Sign in with Apple, iCloud, Game Center) are left out.</summary>
+        static bool Android { get { return Application.platform == RuntimePlatform.Android; } }
 
         const string PrivacyUrl = "https://mrnickrushing.github.io/reelempire/privacy.html", SupportUrl = "https://mrnickrushing.github.io/reelempire/support.html";
 
@@ -625,23 +628,29 @@ namespace ReelEmpire.Game
             y = Entry(y, Ui.Ic("chart"), Ui.Ink, "Anonymous play statistics", (Telemetry.Sharing ? "On" : "Off") + ": where players get stuck. Nothing about you, no tracking.", Telemetry.Sharing ? "TURN OFF" : "TURN ON", Ui.Blue, () => { Telemetry.Sharing = !Telemetry.Sharing; again(); });
 
             y = Heading(y, "YOUR ACCOUNT");
-            if (!AppleAccount.SignedIn)
+            // Sign in with Apple, iCloud and Game Center are Apple's: Android shows where its purchases live instead.
+            if (Android)
+                y = Entry(y, Ui.Ic("cart"), Ui.Ink, "Your purchases", "Kept with the Google account that made them: they come back on any device signed in to it.", "RESTORE", Ui.Blue, () => Store.Restore(msg => { Toast(msg); again(); }));
+            else if (!AppleAccount.SignedIn)
                 y = Entry(y, Ui.Ic("user"), Ui.Ink, "Sign in with Apple", "Ties your purchases to your account so they follow you to a new phone.", AppleAccount.Supported ? "SIGN IN" : "ON IPHONE", Ui.Ink,
                     AppleAccount.Supported ? (Action)(() => AppleAccount.SignIn((ok, msg) => { Toast(ok ? "Signed in" : msg ?? "Not signed in"); if (ok) GameRoot.Instance.Save(); again(); })) : null);
             else
                 y = Entry(y, Ui.Ic("user"), Ui.Ink, "Signed in with Apple", "Your purchases are tied to your account.", "SIGN OUT", Ui.Off, () => { AppleAccount.SignOut(); Toast("Signed out"); again(); });
             y = Entry(y, Ui.Ic("user"), Ui.Ink, "Harbour master: " + (string.IsNullOrEmpty(s.State.playerName) ? "(no name yet)" : s.State.playerName), "The name on your harbour.", "RENAME", Ui.Blue, AskName);
-            y = Entry(y, Ui.Ic("globe"), Ui.Ink, "iCloud save", CloudSave.Available ? "On: your harbours are kept in your own iCloud and follow you to a new phone." : "Off: sign in to iCloud in the Settings app to keep your harbours safe.", null, Ui.Off, null, CloudSave.Available ? "ON" : "OFF");
-            y = Entry(y, Ui.Ic("trophy"), Ui.Ink, "Leaderboards", "Earnings, species, stars and the heaviest fish, under your Game Center name.", "OPEN", Ui.Blue, GameCenter.Blocked == null ? (Action)GameCenter.ShowBoards : () => Toast(GameCenter.Blocked));
-            y = Entry(y, Ui.Ic("medal"), Ui.Ink, "Game Center achievements", "Every award you earn here is kept on your Game Center profile.", "OPEN", Ui.Blue, GameCenter.Blocked == null ? (Action)GameCenter.ShowAchievements : () => Toast(GameCenter.Blocked));
+            if (!Android)
+            {
+                y = Entry(y, Ui.Ic("globe"), Ui.Ink, "iCloud save", CloudSave.Available ? "On: your harbours are kept in your own iCloud and follow you to a new phone." : "Off: sign in to iCloud in the Settings app to keep your harbours safe.", null, Ui.Off, null, CloudSave.Available ? "ON" : "OFF");
+                y = Entry(y, Ui.Ic("trophy"), Ui.Ink, "Leaderboards", "Earnings, species, stars and the heaviest fish, under your Game Center name.", "OPEN", Ui.Blue, GameCenter.Blocked == null ? (Action)GameCenter.ShowBoards : () => Toast(GameCenter.Blocked));
+                y = Entry(y, Ui.Ic("medal"), Ui.Ink, "Game Center achievements", "Every award you earn here is kept on your Game Center profile.", "OPEN", Ui.Blue, GameCenter.Blocked == null ? (Action)GameCenter.ShowAchievements : () => Toast(GameCenter.Blocked));
+            }
 
             y = Heading(y, "MORE");
             y = Entry(y, Ui.Ic("compass"), Ui.Ink, "How it works", "Every part of the game explained, and what opens next.", "READ", Ui.Blue, () => Open(Page.Guide));
-            y = Entry(y, Ui.Art("star"), Color.white, "Enjoying Reel Empire?", "Rate it on the App Store.", "RATE", Ui.Gold, OpenStoreReview);
+            y = Entry(y, Ui.Art("star"), Color.white, "Enjoying Reel Empire?", "Rate it on " + Store.StoreName + ".", "RATE", Ui.Gold, OpenStoreReview);
             y = Entry(y, Ui.Ic("lock"), Ui.Ink, "Privacy policy", "What the game keeps and what it never does.", "READ", Ui.Blue, () => Application.OpenURL(PrivacyUrl));
             y = Entry(y, Ui.Ic("bell"), Ui.Ink, "Help and support", "Questions, problems, a purchase that went wrong.", "OPEN", Ui.Blue, () => Application.OpenURL(SupportUrl));
             y = Entry(y, Ui.Ic("medal"), Ui.Ink, "Credits", "The free models, fonts, icons and sounds this game is built with.", "SHOW", Ui.Blue, ShowCredits);
-            y = Entry(y, Ui.Ic("trash"), Ui.Ink, "Delete account and start over", "Erases every harbour on this device and in your iCloud, and signs you out. Purchases made once can be restored.", "DELETE", Ui.Coral, AskDelete);
+            y = Entry(y, Ui.Ic("trash"), Ui.Ink, "Delete account and start over", Android ? "Erases every harbour on this device. Purchases made once can be restored." : "Erases every harbour on this device and in your iCloud, and signs you out. Purchases made once can be restored.", "DELETE", Ui.Coral, AskDelete);
             var v = Ui.Label("V", _list, "Reel Empire: Idle Tycoon  " + Application.version + "  ·  Rushing Technologies", 24, Ui.Dim, TextAnchor.MiddleCenter, false); v.rectTransform.Band(true, y, 50);
             EndList(-y + 60);
         }
@@ -657,7 +666,8 @@ namespace ReelEmpire.Game
 
         void AskDelete()
         {
-            Confirm("DELETE EVERYTHING?", "Every harbour, the species book and your gems are erased from this device and from your iCloud, and you are signed out. This can't be undone.\n\nThings bought once (not gems) can be restored from the shop.",
+            Confirm("DELETE EVERYTHING?", (Android ? "Every harbour, the species book and your gems are erased from this device. This can't be undone."
+                    : "Every harbour, the species book and your gems are erased from this device and from your iCloud, and you are signed out. This can't be undone.") + "\n\nThings bought once (not gems) can be restored from the shop.",
                 "DELETE", Ui.Coral, () =>
                 {
                     AppleAccount.SignOut(); Telemetry.Forget(); GameCenter.Forget();
