@@ -146,6 +146,9 @@ namespace ReelEmpire.Game
         void Update()
         {
             var s = S; if (s == null) return;
+            // Android's back button (Escape on a keyboard; the Input System reports it as the escape key).
+            var keys = UnityEngine.InputSystem.Keyboard.current;
+            if (keys != null && keys.escapeKey.wasPressedThisFrame) Back();
             var h = H;
             // The counter rolls toward the real figure rather than jumping.
             _shownCash = Math.Abs(h.cash - _shownCash) < Math.Max(1, h.cash * 0.001) ? h.cash : _shownCash + (h.cash - _shownCash) * (1 - Math.Exp(-10 * Time.unscaledDeltaTime));
@@ -263,6 +266,32 @@ namespace ReelEmpire.Game
         }
 
         void CloseCard() { Ui.Clear(_modal); }
+
+        /// <summary>Back (Android's back button): shuts the topmost thing that has a way out, as its own ✕ / CLOSE /
+        /// CANCEL / BACK button would: the rating card, a card, a page, the paint preview, the trophy hall, fishing, the
+        /// upgrade sheet. Cards with no way out (Marta's welcome, the away earnings) stay until they are answered.</summary>
+        public void Back()
+        {
+            if (_rateCard != null) { CloseRateCard(); return; }
+            if (ModalOpen) { PressWayOut(_modal); return; }
+            if (ScreenOpen) { if (!PressWayOut(_screenRoot)) CloseScreen(); return; }
+            if (_tryBar != null) { PressWayOut(_tryBar); return; }
+            if (TrophyHall.Open && _hallBar != null) { CloseHall(); return; }
+            if (AnglingOpen) { CloseAngling(); return; }
+            if (SheetOpen) CloseSheet();
+        }
+
+        static readonly string[] WayOut = { "X", "Close", "No", "Back" };
+
+        /// <summary>Presses the first live ✕ / Close / No / Back button under <paramref name="root"/>.</summary>
+        static bool PressWayOut(Transform root)
+        {
+            var buttons = root.GetComponentsInChildren<Button>();
+            foreach (var wanted in WayOut)
+                foreach (var b in buttons)
+                    if (b.name == wanted && b.interactable && b.isActiveAndEnabled) { b.onClick.Invoke(); return true; }
+            return false;
+        }
 
         void OnMended(int berth) { Toast("The Boat Shed mended the " + Content.Berths[berth].Boat + " by itself"); }
         public bool ModalOpen { get { return _modal != null && _modal.childCount > 0; } }
