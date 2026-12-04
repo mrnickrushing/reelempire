@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "Reel Empire",
+    "slug": "reel-empire",
+    "owner": "rushingtechnologies",
+    "version": "1.0",
+    "orientation": "landscape",
+    "platforms": [
+      "ios"
+    ],
+    "ios": {
+      "bundleIdentifier": "com.rushingtech.reel",
+      "supportsTablet": true,
+      "config": {
+        "usesNonExemptEncryption": false
+      },
+      "usesAppleSignIn": true,
+      "entitlements": {
+        "com.apple.developer.applesignin": [
+          "Default"
+        ],
+        "com.apple.developer.game-center": true,
+        "com.apple.developer.ubiquity-kvstore-identifier": "$(TeamIdentifierPrefix)com.rushingtech.reel"
+      }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "375c3eb0-993e-4733-8c91-ca9caad3cb63"
+      }
+    }
+  }
+}
