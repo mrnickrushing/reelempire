@@ -6,13 +6,15 @@ namespace ReelEmpire.Game
     /// <summary>
     /// Asking for an App Store rating, once: after a milestone level (12 stars and up, nothing else on screen) a small
     /// card asks "Enjoying Reel Empire?". RATE IT brings up Apple's own rating sheet; either answer means it never
-    /// asks again on this device. Settings keeps a Rate row that opens the App Store page.
+    /// asks again on this device. Settings keeps a Rate row that opens the App Store page. On Android both open the
+    /// game's Google Play page (the Play Store app, else the website).
     /// </summary>
     public sealed partial class Hud
     {
         const string RateAskedPref = "re_rate_asked";
         const int RateFromStars = 12;
         public const string ReviewUrl = "https://apps.apple.com/app/id6834551337?action=write-review";
+        public const string PlayMarketUrl = "market://details?id=com.rushingtech.reel", PlayWebUrl = "https://play.google.com/store/apps/details?id=com.rushingtech.reel";
 
         float _rateIn = -1;
         RectTransform _rateCard;
@@ -47,7 +49,7 @@ namespace ReelEmpire.Game
             box.Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(920, 520));
             var star = Ui.ArtImg("Star", box, "star", Color.white, 0); star.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -10), new Vector2(150, 150));
             Ui.Label("T", box, "ENJOYING REEL EMPIRE?", 58, Ui.Ink).rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -96), new Vector2(840, 80));
-            Ui.Label("B", box, "If you like running your harbour, a quick rating on the App Store helps other players find it.", 36, Ui.Dim, TextAnchor.UpperCenter, false)
+            Ui.Label("B", box, "If you like running your harbour, a quick rating on " + Store.StoreName + " helps other players find it.", 36, Ui.Dim, TextAnchor.UpperCenter, false)
                 .rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -190), new Vector2(800, 160));
             var yes = Ui.Button("Yes", box, "RATE IT", Ui.Green, () => { CloseRateCard(); RequestRating(); }, 46);
             ((RectTransform)yes.transform).Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(210, 50), new Vector2(400, 120));
@@ -68,14 +70,45 @@ namespace ReelEmpire.Game
 #if UNITY_IOS && !UNITY_EDITOR
             if (UnityEngine.iOS.Device.RequestStoreReview()) return;
 #endif
-            Application.OpenURL(ReviewUrl);
+            OpenReviewPage();
         }
 
         /// <summary>The Settings row: straight to the App Store's review page.</summary>
         static void OpenStoreReview()
         {
             MarkRateAsked();
-            Application.OpenURL(ReviewUrl);
+            OpenReviewPage();
         }
+
+        /// <summary>The store's review page: the App Store's, or on Android the game's Play page.</summary>
+        static void OpenReviewPage()
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if (OpenPlayStore()) return;
+            Application.OpenURL(PlayWebUrl);
+#else
+            Application.OpenURL(ReviewUrl);
+#endif
+        }
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+        /// <summary>Opens market://details in the Play Store app; false where nothing can open it (no Play Store).</summary>
+        static bool OpenPlayStore()
+        {
+            try
+            {
+                using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
+                using (var uris = new AndroidJavaClass("android.net.Uri"))
+                using (var uri = uris.CallStatic<AndroidJavaObject>("parse", PlayMarketUrl))
+                using (var intent = new AndroidJavaObject("android.content.Intent", "android.intent.action.VIEW", uri))
+                {
+                    activity.Call("startActivity", intent);     // throws ActivityNotFoundException without a store
+                    return true;
+                }
+            }
+            catch (System.Exception) { return false; }
+        }
+#endif
     }
 }

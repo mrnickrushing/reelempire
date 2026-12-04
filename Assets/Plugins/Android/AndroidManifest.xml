@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Custom main manifest (ProjectSetup turns it on). Unity's template for Application Entry = Activity, plus the
+     notification permission Android 13+ asks for (Reminders.cs). The game registers no URL scheme on iOS, so there is
+     no deep link here either. The advertising ID permission that Google Mobile Ads merges in is removed: adverts are
+     non-personalised, and the privacy policy promises no advertising identifier (Play Console: "uses advertising ID": No). -->
+<manifest
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />
+    <application>
+        <activity android:name="com.unity3d.player.UnityPlayerActivity"
+                  android:theme="@style/UnityThemeSelector"
+                  android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="unityplayer.UnityActivity" android:value="true" />
+        </activity>
+    </application>
+</manifest>
