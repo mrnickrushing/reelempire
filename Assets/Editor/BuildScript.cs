@@ -60,24 +60,13 @@ namespace ReelEmpire.EditorTools
         public const string AndroidOutput = "android/reelempire.aab";
 
         /// <summary>
-        /// Google Play: a signed App Bundle in android/reelempire.aab (Tools/android-build.sh). The upload key never lives
-        /// in the repo: it comes from a properties file outside it (keystore=, alias=, password=; the script passes
-        /// ~/.android-keys/reelempire-upload.properties) or from the environment (ANDROID_KEYSTORE,
-        /// ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS). Play re-signs with the app signing key it keeps (Play App
-        /// Signing). The version code must grow with every upload (ANDROID_VERSION_CODE or the argument).
+        /// Google Play: a signed App Bundle in android/reelempire.aab. Tools/android-build.sh runs it in batch mode
+        /// (-executeMethod takes only a method without arguments, and no overload of the same name). The upload key never
+        /// lives in the repo: ANDROID_KEYSTORE (path), ANDROID_KEY_ALIAS and ANDROID_KEYSTORE_PASSWORD come from the
+        /// environment (the script reads ~/.android-keys/reelempire-upload.properties). Play re-signs with the app
+        /// signing key it keeps (Play App Signing). ANDROID_VERSION_CODE must grow with every upload; APP_VERSION sets
+        /// the version name.
         /// </summary>
-        public static void BuildAndroid(string keyProperties, int versionCode)
-        {
-            var props = System.IO.File.ReadAllLines(keyProperties).Where(l => l.Contains("="))
-                .ToDictionary(l => l.Substring(0, l.IndexOf('=')).Trim(), l => l.Substring(l.IndexOf('=') + 1).Trim());
-            Environment.SetEnvironmentVariable("ANDROID_KEYSTORE", props["keystore"]);
-            Environment.SetEnvironmentVariable("ANDROID_KEYSTORE_PASSWORD", props["password"]);
-            Environment.SetEnvironmentVariable("ANDROID_KEY_ALIAS", props.ContainsKey("alias") ? props["alias"] : "upload");
-            Environment.SetEnvironmentVariable("ANDROID_VERSION_CODE", versionCode.ToString());
-            try { BuildAndroid(); }
-            finally { Environment.SetEnvironmentVariable("ANDROID_KEYSTORE_PASSWORD", null); }
-        }
-
         [MenuItem("ReelEmpire/Build Android App Bundle")]
         public static void BuildAndroid()
         {

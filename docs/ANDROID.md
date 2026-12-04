@@ -7,13 +7,19 @@ min API 24, IL2CPP, ARM64 only, App Bundle, Application Entry = Activity. `Asset
 ## Building
 
 ```bash
-Tools/android-build.sh       # android/reelempire.aab (gitignored), signed with the upload key
+git worktree add ../reelempire-android feat/android          # once; the main checkout stays on iOS
+rsync -a --exclude '*.lock' --exclude EditorInstance.json Library/ ../reelempire-android/Library/   # skips the first import
+../reelempire-android/Tools/android-build.sh                # android/reelempire.aab + android/build.log (gitignored)
 ```
 
-It runs `ReelEmpire.EditorTools.BuildScript.BuildAndroid(keyProperties, versionCode)` in the open Editor (Android
-Build Support module needed). The upload key stays outside the repo: `~/.android-keys/reelempire-upload.properties`
-(`keystore=`, `alias=`, `password=`) next to its `.jks`. Never commit, copy or print either; the build clears the
-passwords and keystore path from ProjectSettings afterwards, and the script restores `ProjectSettings.asset`. The
+The script runs Unity in **batch mode** (`-executeMethod ReelEmpire.EditorTools.BuildScript.BuildAndroid`, a method
+without arguments that reads the environment): the AdMob plugin's dependency resolver runs before every Android build
+and would stall an open Editor on its "Android Auto-Resolution" dialog, so the project must not be open in an Editor
+(Android Build Support module needed; `ExternalDependencyManagerResolverSettings.asset` has auto-resolution and its
+prompts off, resolve-on-build on). `UNITY_LOCK=<file>` makes it wait for other batch Unity runs (flock). The upload
+key stays outside the repo: `~/.android-keys/reelempire-upload.properties` (`keystore=`, `alias=`, `password=`) next to
+its `.jks`; the script passes them as ANDROID_KEYSTORE / ANDROID_KEY_ALIAS / ANDROID_KEYSTORE_PASSWORD without
+printing them, and the build clears the keystore, alias and passwords from ProjectSettings afterwards. The
 version code is the commit count (`ANDROID_VERSION_CODE` overrides it), `APP_VERSION` sets the version name. Play App
 Signing re-signs the bundle with the key Google keeps. Upload to the internal testing track first.
 
@@ -32,6 +38,8 @@ Signing re-signs the bundle with the key Google keeps. Upload to the internal te
   other apps can read it (older versions share the text only).
 - Rating opens the Play Store page (`market://`, the website without the Play Store).
 - No Sign in with Apple, iCloud or Game Center rows in Settings; the save stays on the device.
+- Launcher icons come from `Assets/Icon/icon.png` (`ProjectSetup.AndroidIcons`): the adaptive icon uses it as the
+  background layer (the centre two thirds show, the koi's face) under the transparent `AppIconForeground.png`.
 
 ## In-app products for Play Console
 
