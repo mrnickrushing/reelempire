@@ -36,14 +36,18 @@ namespace ReelEmpire.Core
     /// <summary>
     /// When the iCloud copy of the save wins. A device never overwrites a save another device wrote after the last
     /// one this device took, kept or wrote itself ("seen"), so a new game started before iCloud has caught up can't
-    /// wipe a long-running airport: the player is asked instead.
+    /// wipe a long-running harbour: the player is asked instead.
+    /// <para>On Android the cloud copy (Google Play Games) is read over the network after launch, so a reinstalled or
+    /// new phone has already started a new game when it turns up: that game is <paramref name="fresh"/> (begun before
+    /// the cloud copy was ever seen) and never overwrites one, whichever device wrote it.</para>
     /// </summary>
     public static class CloudRules
     {
-        public static CloudStep Decide(bool haveLocal, CloudMeta cloud, string me, double seen)
+        public static CloudStep Decide(bool haveLocal, CloudMeta cloud, string me, double seen, bool fresh = false)
         {
             if (cloud == null) return CloudStep.Upload;
             if (!haveLocal) return CloudStep.Adopt;
+            if (fresh) return CloudStep.Offer;
             if (cloud.Device != me && cloud.SavedAt > seen + 1) return CloudStep.Offer;
             return CloudStep.Upload;
         }

@@ -37,9 +37,35 @@ Signing re-signs the bundle with the key Google keeps. Upload to the internal te
 - SHARE on a record catch opens Android's share sheet; on Android 10+ the picture is saved to Pictures/Reel Empire so
   other apps can read it (older versions share the text only).
 - Rating opens the Play Store page (`market://`, the website without the Play Store).
-- No Sign in with Apple, iCloud or Game Center rows in Settings; the save stays on the device.
+- No Sign in with Apple, iCloud or Game Center rows in Settings; the save is backed up to Google Play Games (below).
 - Launcher icons come from `Assets/Icon/icon.png` (`ProjectSetup.AndroidIcons`): the adaptive icon uses it as the
   background layer (the centre two thirds show, the koi's face) under the transparent `AppIconForeground.png`.
+
+## Google Play Games: sign-in and cloud save
+
+iCloud's job on iPhone is done by a **Play Games Services saved game** on Android: one snapshot named `save` in the
+player's own Google account (Google Drive's hidden app folder; no server of ours).
+
+- SDK: `com.google.android.gms:play-services-games-v2:22.1.0`, added by `Assets/Editor/PlayGamesDependencies.xml` (the
+  resolver writes it into `mainTemplate.gradle`). No Unity plugin: `Assets/Plugins/Android/PlayCloud.java`
+  (`com.rushingtech.playcloud.PlayCloud`) is a small bridge that answers through `UnitySendMessage`, driven by
+  `Game/Platform/PlayCloud.cs`. The project id is the string `game_services_project_id` in
+  `Assets/Plugins/Android/PlayGames.androidlib` (read by the SDK's `com.google.android.gms.games.APP_ID` meta-data).
+- Play Games signs the player in by itself at launch (v2, no button needed); Settings shows the save's state, or a
+  SIGN IN row when the player is signed out. `PlayCloud` keeps a small name/value box (`Core/CloudBox.cs`) in the
+  snapshot, so `CloudSave` uses it exactly as it uses iCloud's key-value store.
+- The snapshot is read over the network a moment **after** launch, so a reinstalled or new phone has already begun a
+  new game when it arrives. That game is marked ``CloudSave.Fresh``: it never overwrites the cloud copy, the player is asked
+  ("Continue from your saved game?"). Writes go out at most once a minute and when the game goes to the background;
+  a write is refused if the snapshot changed since this device last read it (another device), and the player is asked.
+- Delete account empties the snapshot.
+- Console: Play Games Services project **381932109500** (Cloud project `rushingtech-reel-games`, the id is its project
+  number), Saved Games on, one Android credential for `com.rushingtech.reel` with the **Play app-signing** SHA-1
+  `AC:F7:97:B0:CF:C9:99:55:B5:A8:0C:3D:A8:2E:71:9C:80:43:A9:E2` (so only builds installed from Google Play can sign in: a sideloaded bundle signed with the
+  upload key would need a second credential). OAuth consent screen: External, in testing.
+- Still a draft: until the Play Games project is **published** (Play Games Services > Publishing) only testers of the
+  internal and closed tracks can sign in; everyone else plays on with a device-only save. Publishing needs the
+  description, category, icon and feature graphic on its Properties page. Not yet tested on a device (2026-12-05).
 
 ## In-app products for Play Console
 
@@ -62,6 +88,6 @@ Restore purchases brings them back. Ids match `Sim.Products` (`Assets/Scripts/Co
 ## Data safety (Play Console)
 
 Same as the App Store answers in `docs/STORE.md`, without iCloud and Sign in with Apple: purchase history and an app
-user id (RevenueCat), anonymous play statistics (hashed id, device model, app interactions; can be turned off),
+user id (RevenueCat), the Play Games player id and the saved game kept in the player's own Google account, anonymous play statistics (hashed id, device model, app interactions; can be turned off),
 AdMob's data for rewarded adverts (IP address, app-scoped id, ad interactions). Nothing sold, no tracking, data
 encrypted in transit, deletion through MORE > Delete account and start over. Keep it in step with `docs/privacy.html`.

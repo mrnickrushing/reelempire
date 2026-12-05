@@ -34,6 +34,7 @@ namespace ReelEmpire.Game
 
             AppleAccount.Start();
             GameCenter.Start();
+            PlayCloud.Begin();   // Android: Google Play Games sign-in and the saved game (read over the network, a moment later)
             Reminders.Clear();
             var state = SaveSystem.Load();
             // The save in the player's iCloud: a new phone continues from it; a newer one from another device is offered.
@@ -47,7 +48,9 @@ namespace ReelEmpire.Game
             }
             CloudSave.NewerElsewhere += meta => { if (PendingCloud != null) return; var c = CloudSave.Fetch(); if (c == null) return; PendingCloud = c; PendingMeta = meta; if (Hud.Instance != null) Hud.Instance.OfferCloud(); };
             bool fresh = state == null;
-            if (fresh) state = GameState.New();
+            // Android reads its cloud copy (Google Play Games) after launch: a new game begun before it has been seen
+            // must not overwrite it (CloudSave.Fresh; the player is asked when it turns up).
+            if (fresh) { state = GameState.New(); if (PlayCloud.Supported) CloudSave.Fresh = true; }
             Sim = new Sim(state) { UtcOffset = System.TimeZoneInfo.Local.GetUtcOffset(System.DateTime.Now).TotalSeconds };
             if (fresh) Sim.StartAtMorning();
             if (!fresh && state.savedAt > 0) AwaySeconds = System.Math.Max(0, SaveSystem.Now - state.savedAt);
@@ -156,7 +159,7 @@ namespace ReelEmpire.Game
         void OnApplicationPause(bool paused)
         {
             if (paused) { Save(true); Reminders.Schedule(); }
-            else Reminders.Clear();
+            else { Reminders.Clear(); PlayCloud.Resume(); }
             if (!paused)
                 if (Sim != null && Sim.State.savedAt > 0) { AwaySeconds = System.Math.Max(0, SaveSystem.Now - Sim.State.savedAt); if (Hud.Instance != null) Hud.Instance.OfferAway(); }
         }
