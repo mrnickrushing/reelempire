@@ -708,9 +708,11 @@ namespace ReelEmpire.Game
 
         void ShowCredits()
         {
-            var card = Card(1400, 860, "CREDITS");
+            var card = Card(1400, 780, "CREDITS");   // 780 + the ribbon above it stays inside the safe area of a notched phone (940 tall less the home bar)
             var b = Ui.Label("B", card, CreditsText, 28, Ui.Ink, TextAnchor.UpperLeft, false); b.rectTransform.Fill(); b.rectTransform.offsetMin = new Vector2(56, 150); b.rectTransform.offsetMax = new Vector2(-56, -90);
-            b.resizeTextForBestFit = true; b.resizeTextMinSize = 16; b.resizeTextMaxSize = 28;      // it all fits above CLOSE, whatever the screen
+            // It all fits above CLOSE, whatever the screen: best fit only shrinks the type when the label may not overflow.
+            b.verticalOverflow = VerticalWrapMode.Truncate;
+            b.resizeTextForBestFit = true; b.resizeTextMinSize = 16; b.resizeTextMaxSize = 28;
             var ok = Ui.Button("Ok", card, "CLOSE", Ui.Blue, CloseCard, 40); ((RectTransform)ok.transform).Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 36), new Vector2(360, 104));
         }
     }
