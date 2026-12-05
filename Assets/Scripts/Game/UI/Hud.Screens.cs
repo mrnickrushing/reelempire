@@ -607,7 +607,8 @@ namespace ReelEmpire.Game
             EndList(-y + 70);
         }
 
-        /// <summary>Running on Android: Apple-only rows (Sign in with Apple, iCloud, Game Center) are left out.</summary>
+        /// <summary>Running on Android: Apple-only rows (Sign in with Apple, iCloud, Game Center) are left out, and the
+        /// save is backed up to Google Play Games instead.</summary>
         static bool Android { get { return Application.platform == RuntimePlatform.Android; } }
 
         const string PrivacyUrl = "https://mrnickrushing.github.io/reelempire/privacy.html", SupportUrl = "https://mrnickrushing.github.io/reelempire/support.html";
@@ -637,7 +638,15 @@ namespace ReelEmpire.Game
             else
                 y = Entry(y, Ui.Ic("user"), Ui.Ink, "Signed in with Apple", "Your purchases are tied to your account.", "SIGN OUT", Ui.Off, () => { AppleAccount.SignOut(); Toast("Signed out"); again(); });
             y = Entry(y, Ui.Ic("user"), Ui.Ink, "Harbour master: " + (string.IsNullOrEmpty(s.State.playerName) ? "(no name yet)" : s.State.playerName), "The name on your harbour.", "RENAME", Ui.Blue, AskName);
-            if (!Android)
+            if (Android)
+            {
+                if (PlayCloud.SignedIn)
+                    y = Entry(y, Ui.Ic("globe"), Ui.Ink, "Google Play Games save", CloudSave.Available ? "On: your harbours are kept in your Google Play Games account" + (PlayCloud.PlayerName.Length > 0 ? " (" + PlayCloud.PlayerName + ")" : "") + " and follow you to a new phone." : "Reading your saved game...", null, Ui.Off, null, CloudSave.Available ? "ON" : "...");
+                else
+                    y = Entry(y, Ui.Ic("globe"), Ui.Ink, "Google Play Games save", "Off: sign in to keep your harbours safe and take them to a new phone.", "SIGN IN", Ui.Blue,
+                        () => PlayCloud.SignIn(ok => { Toast(ok ? "Signed in" : "Couldn't sign in to Google Play Games"); again(); }));
+            }
+            else
             {
                 y = Entry(y, Ui.Ic("globe"), Ui.Ink, "iCloud save", CloudSave.Available ? "On: your harbours are kept in your own iCloud and follow you to a new phone." : "Off: sign in to iCloud in the Settings app to keep your harbours safe.", null, Ui.Off, null, CloudSave.Available ? "ON" : "OFF");
                 y = Entry(y, Ui.Ic("trophy"), Ui.Ink, "Leaderboards", "Earnings, species, stars and the heaviest fish, under your Game Center name.", "OPEN", Ui.Blue, GameCenter.Blocked == null ? (Action)GameCenter.ShowBoards : () => Toast(GameCenter.Blocked));
@@ -650,7 +659,7 @@ namespace ReelEmpire.Game
             y = Entry(y, Ui.Ic("lock"), Ui.Ink, "Privacy policy", "What the game keeps and what it never does.", "READ", Ui.Blue, () => Application.OpenURL(PrivacyUrl));
             y = Entry(y, Ui.Ic("bell"), Ui.Ink, "Help and support", "Questions, problems, a purchase that went wrong.", "OPEN", Ui.Blue, () => Application.OpenURL(SupportUrl));
             y = Entry(y, Ui.Ic("medal"), Ui.Ink, "Credits", "The free models, fonts, icons and sounds this game is built with.", "SHOW", Ui.Blue, ShowCredits);
-            y = Entry(y, Ui.Ic("trash"), Ui.Ink, "Delete account and start over", Android ? "Erases every harbour on this device. Purchases made once can be restored." : "Erases every harbour on this device and in your iCloud, and signs you out. Purchases made once can be restored.", "DELETE", Ui.Coral, AskDelete);
+            y = Entry(y, Ui.Ic("trash"), Ui.Ink, "Delete account and start over", Android ? "Erases every harbour on this device and in your Google Play Games save. Purchases made once can be restored." : "Erases every harbour on this device and in your iCloud, and signs you out. Purchases made once can be restored.", "DELETE", Ui.Coral, AskDelete);
             var v = Ui.Label("V", _list, "Reel Empire: Idle Tycoon  " + Application.version + "  ·  Rushing Technologies", 24, Ui.Dim, TextAnchor.MiddleCenter, false); v.rectTransform.Band(true, y, 50);
             EndList(-y + 60);
         }
@@ -666,7 +675,7 @@ namespace ReelEmpire.Game
 
         void AskDelete()
         {
-            Confirm("DELETE EVERYTHING?", (Android ? "Every harbour, the species book and your gems are erased from this device. This can't be undone."
+            Confirm("DELETE EVERYTHING?", (Android ? "Every harbour, the species book and your gems are erased from this device and from your Google Play Games save. This can't be undone."
                     : "Every harbour, the species book and your gems are erased from this device and from your iCloud, and you are signed out. This can't be undone.") + "\n\nThings bought once (not gems) can be restored from the shop.",
                 "DELETE", Ui.Coral, () =>
                 {

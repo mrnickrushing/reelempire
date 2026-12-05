@@ -134,7 +134,9 @@ platform code, tools and conventions are the same.
   dialog would stall it) (`BuildScript.BuildAndroid`, settings and icons in `Editor/ProjectSetup.cs`; upload key in
   `~/.android-keys`, never in the repo). Android-only code is behind `#if UNITY_ANDROID && !UNITY_EDITOR` (AdMob, RevenueCat's `goog_` key, reminders,
   haptics, share, Play review link); Apple-only Settings rows are hidden with a runtime platform check; `Hud.Back`
-  answers the back button. Keep the iOS build unchanged.
+  answers the back button. Keep the iOS build unchanged. The cloud save on Android is a Google Play Games saved game
+  (`Platform/PlayCloud.cs` + `Plugins/Android/PlayCloud.java`, behind the same `CloudSave` calls as iCloud). It arrives
+  after launch, so a game begun before it was seen is `CloudSave.Fresh` and never overwrites it: the player is asked.
 - Not done yet (see DESIGN.md milestones): the privacy and support pages, App Store Connect setup.
 
 ## Verify every change

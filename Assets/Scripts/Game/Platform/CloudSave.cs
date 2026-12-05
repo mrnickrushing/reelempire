@@ -12,11 +12,13 @@ namespace ReelEmpire.Game
     /// The save in the player's own iCloud (key-value storage, no server of ours): written beside the local file
     /// at most once a minute and when the game goes to the background, read at launch. A new phone continues the
     /// harbour at once; a newer save from another device is offered, never forced (<see cref="CloudRules"/>).
-    /// Only on an iPhone signed in to iCloud; elsewhere every call does nothing.
+    /// Only on an iPhone signed in to iCloud. On Android the same save lives in the player's Google Play Games
+    /// saved game (<see cref="PlayCloud"/>), which is read over the network after launch: see <see cref="Fresh"/>.
+    /// Elsewhere every call does nothing.
     /// </summary>
     public static class CloudSave
     {
-        const string SaveKey = "reelempire.save", MetaKey = "reelempire.meta", SeenPref = "cloud.seen", PushedPref = "cloud.pushed";
+        const string SaveKey = "reelempire.save", MetaKey = "reelempire.meta", SeenPref = "cloud.seen", PushedPref = "cloud.pushed", FreshPref = "cloud.fresh";
         const float Every = 60f;
         static float _next;
 
@@ -27,12 +29,24 @@ namespace ReelEmpire.Game
         [DllImport("__Internal")] static extern void CWCloudRemove(string key);
         [DllImport("__Internal")] static extern void CWCloudSync();
         public static bool Available { get { try { return CWCloudAvailable(); } catch (Exception) { return false; } } }
+        static void Commit(string note, bool force = false) { }
+#elif UNITY_ANDROID && !UNITY_EDITOR
+        // Android: the same calls on the Google Play Games saved game.
+        static bool CWCloudAvailable() { return PlayCloud.Ready; }
+        static void CWCloudSet(string key, string value) { PlayCloud.Set(key, value); }
+        static string CWCloudGet(string key) { return PlayCloud.Get(key); }
+        static void CWCloudRemove(string key) { PlayCloud.Remove(key); }
+        static void CWCloudSync() { }
+        static void Commit(string note, bool force = false) { PlayCloud.Commit(note, force); }
+        public static bool Available { get { return PlayCloud.Ready; } }
+        static CloudSave() { PlayCloud.Changed += Recheck; }
 #else
         static bool CWCloudAvailable() { return false; }
         static void CWCloudSet(string key, string value) { }
         static string CWCloudGet(string key) { return null; }
         static void CWCloudRemove(string key) { }
         static void CWCloudSync() { }
+        static void Commit(string note, bool force = false) { }
         public static bool Available { get { return false; } }
 #endif
 
@@ -43,7 +57,34 @@ namespace ReelEmpire.Game
         public static double Seen
         {
             get { double v; return double.TryParse(PlayerPrefs.GetString(SeenPref, "0"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) ? v : 0; }
-            set { PlayerPrefs.SetString(SeenPref, value.ToString("R", System.Globalization.CultureInfo.InvariantCulture)); PlayerPrefs.Save(); }
+            set { PlayerPrefs.SetString(SeenPref, value.ToString("R", System.Globalization.CultureInfo.InvariantCulture)); PlayerPrefs.DeleteKey(FreshPref); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>
+        /// Android: this game was begun with nothing saved on the device, before the Google Play Games copy had been
+        /// read (it arrives a few seconds after launch). Until the player has taken that copy, kept this game over it,
+        /// or the copy turned out to be empty, this game never overwrites it (<see cref="CloudRules.Decide"/>).
+        /// </summary>
+        public static bool Fresh
+        {
+            get { return PlayerPrefs.GetInt(FreshPref, 0) != 0; }
+            set { if (value) PlayerPrefs.SetInt(FreshPref, 1); else PlayerPrefs.DeleteKey(FreshPref); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>What to do about the cloud copy now that there is a game on this device.</summary>
+        static CloudStep Step(CloudMeta meta)
+        {
+            if (meta == null) { if (Fresh) Fresh = false; return CloudStep.Upload; }   // nothing there to protect
+            return CloudRules.Decide(true, meta, Me, Seen, Fresh);
+        }
+
+        /// <summary>Looks at the cloud copy again and raises <see cref="NewerElsewhere"/> if the player has to choose.
+        /// Android calls it when the saved game has been read (after sign-in, and when the app comes back).</summary>
+        public static void Recheck()
+        {
+            if (!Available) return;
+            var meta = Meta();
+            if (Step(meta) == CloudStep.Offer && NewerElsewhere != null) NewerElsewhere(meta);
         }
 
         /// <summary>Real time of this device's last upload (0 = never), for Settings.</summary>
@@ -86,9 +127,10 @@ namespace ReelEmpire.Game
             try
             {
                 var meta = Meta();
-                if (CloudRules.Decide(true, meta, Me, Seen) == CloudStep.Offer) { NewerElsewhere?.Invoke(meta); return; }
+                if (Step(meta) == CloudStep.Offer) { NewerElsewhere?.Invoke(meta); return; }
                 CWCloudSet(SaveKey, Pack(JsonUtility.ToJson(s)));
                 CWCloudSet(MetaKey, new CloudMeta { SavedAt = s.savedAt, Stars = stars, Device = Me }.ToString());
+                Commit(stars + (stars == 1 ? " star" : " stars"));
                 Seen = s.savedAt;
                 PlayerPrefs.SetString(PushedPref, s.savedAt.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
                 PlayerPrefs.Save();
@@ -99,7 +141,8 @@ namespace ReelEmpire.Game
         /// <summary>Removes the save from iCloud (Delete account).</summary>
         public static void Erase()
         {
-            if (Available) { CWCloudRemove(SaveKey); CWCloudRemove(MetaKey); }
+            if (Available) { CWCloudRemove(SaveKey); CWCloudRemove(MetaKey); Commit("", true); }
+            PlayerPrefs.DeleteKey(FreshPref);
             PlayerPrefs.DeleteKey(SeenPref);
             PlayerPrefs.DeleteKey(PushedPref);
         }
