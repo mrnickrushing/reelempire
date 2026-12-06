@@ -11,7 +11,10 @@ namespace ReelEmpire.Game
         public static readonly Vector3 HallDoor = new Vector3(11.2f, QuayY, 0);
         public static readonly Vector3 TruckBay = new Vector3(33, QuayY, -5), MarketGate = new Vector3(62, QuayY, -5), MarketCentre = new Vector3(70, QuayY, 3);
 
-        static readonly float[] Rows = { -5, 6, -16, 17, -27, 28, -38, 39 };
+        /// <summary>Docks in order along the quay: the first at the far end by the lighthouse (in the opening view, clear of
+        /// the bottom bar), the biggest ships nearest the camera. They alternated either side of the hall before, so the
+        /// boats read 8, 6, 4, 2, 1, 3, 5, 7 down the screen.</summary>
+        static readonly float[] Rows = { 39, 28, 17, 6, -5, -16, -27, -38 };
         public static float BerthZ(int berth) { return Rows[Mathf.Clamp(berth, 0, Rows.Length - 1)]; }
         /// <summary>The foot of a berth's pier on the quay, where its crate stands.</summary>
         public static Vector3 Crate(int berth) { return new Vector3(2.2f, QuayY, BerthZ(berth) - 2.4f); }

@@ -236,8 +236,8 @@ namespace ReelEmpire.Tests
             Assert.That(s.Renovate(), Is.True);
             Assert.That(s.H.berths.Count, Is.EqualTo(1));
             Assert.That(s.H.renovations, Is.EqualTo(1));
-            Assert.That(s.State.renown, Is.EqualTo(1264));
-            Assert.That(s.IncomeMult(s.H), Is.EqualTo(m * 2 * (1 + 1264 * Sim.RenownEach)).Within(1e-6));
+            Assert.That(s.State.renown, Is.EqualTo(100), "10 x the cube root of 1,000 billion");
+            Assert.That(s.IncomeMult(s.H), Is.EqualTo(m * 2 * (1 + 100 * Sim.RenownEach)).Within(1e-6));
             Assert.That(s.RenownWaiting, Is.EqualTo(0), "paid once");
         }
 
@@ -715,7 +715,7 @@ namespace ReelEmpire.Tests
         public void ATimeWarpPaysIdleEarningsForGems()
         {
             var s = TestGame.New();
-            var h = s.H; h.cash = 1e7; s.State.gems = 25;
+            var h = s.H; h.cash = 1e7; s.State.gems = 45; s.State.renovations = 1;
             Assert.That(s.BuyWarp(0), Is.False, "nothing to warp while nothing runs by itself");
             s.HireSkipper(Stage.Berth, 0); s.HireSkipper(Stage.Dock); s.HireSkipper(Stage.Market);
             double before = h.cash, rate = s.IdleRate(h);
@@ -723,6 +723,35 @@ namespace ReelEmpire.Tests
             Assert.That(h.cash - before, Is.EqualTo(rate * 3600).Within(1e-6));
             Assert.That(s.State.gems, Is.EqualTo(5));
             Assert.That(s.BuyWarp(1), Is.False);
+        }
+
+        [Test]
+        public void TimeWarpsOpenAfterTheFirstRenovationAndAreThreeADay()
+        {
+            var s = TestGame.New(); s.H.cash = 1e7;
+            s.HireSkipper(Stage.Berth, 0); s.HireSkipper(Stage.Dock); s.HireSkipper(Stage.Market);
+            s.State.gems = 10000;
+            Assert.That(s.BuyWarp(0), Is.False, "a first harbour can't be bought with gems");
+            Assert.That(s.WarpBlocked(Sim.Warps[0]), Does.Contain("renovation"));
+            s.State.renovations = 1;
+            for (int i = 0; i < Sim.WarpsPerDay; i++) Assert.That(s.BuyWarp(0), Is.True);
+            Assert.That(s.BuyWarp(0), Is.False, "the day's warps are used");
+            Assert.That(s.WarpsLeft, Is.EqualTo(0));
+            s.RealNow = () => 1_700_000_000 + 86400;
+            Assert.That(s.WarpsLeft, Is.EqualTo(Sim.WarpsPerDay), "a new day");
+            Assert.That(s.BuyWarp(0), Is.True);
+        }
+
+        [Test]
+        public void ATimeWarpDuringATideBoostPaysTheUnboostedPace()
+        {
+            var s = TestGame.New(); s.H.cash = 1e7;
+            s.HireSkipper(Stage.Berth, 0); s.HireSkipper(Stage.Dock); s.HireSkipper(Stage.Market);
+            s.State.renovations = 1;
+            double plain = s.WarpCash(Sim.Warps[0]);
+            s.State.boostUntil = s.RealNow() + 600;
+            Assert.That(s.Boosted, Is.True);
+            Assert.That(s.WarpCash(Sim.Warps[0]), Is.EqualTo(plain).Within(plain * 1e-9));
         }
 
         [Test]

@@ -94,6 +94,7 @@ namespace ReelEmpire.Core
         public long doubleDay = -1;
         public int wrenches = 3, repairs;      // Sim.Wear
         public long adDay = -1; public int adCount;      // rewarded adverts watched on a day (Sim.Ads)
+        public long warpDay = -1; public int warpCount;  // time warps bought on a day (Sim.WarpsPerDay)
         public bool starterOffered;
         public int cohort = -1;         // 0..99, fixed per save: which way a test of the shop's timing goes
         public string pinned = "";      // the species the player is hunting (Sim.Plan)

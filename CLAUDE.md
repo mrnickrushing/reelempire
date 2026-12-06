@@ -46,7 +46,8 @@ platform code, tools and conventions are the same.
   rate, privacy, support, credits, delete account). `Frame` + `Entry` build them; the in-game credits are
   `CreditsText`: keep them in step with `CREDITS.md`.
 - The long game (`Core/Sim.Progress.cs`): `Renovate` (all eight berths + cash; the harbour starts again at x2, up to
-  five times; pays renown = 40 x sqrt(lifetime / 1e9), +2% income everywhere each), `OpenNextHarbour` (after one
+  five times; pays renown = 10 x cbrt(lifetime / 1e9), +2% income everywhere each; it was 40 x sqrt, which made every renovation after
+  the first take minutes), `OpenNextHarbour` (after one
   renovation, paid in the newest harbour's cash), `Travel`, and the Tide Boost (`UseBoost`: three free charges, one
   back every 4 h, x2 for an hour each, 8 h at most; away earnings ignore it). UI: the ribbon opens HARBOURS
   (`Hud.ShowHarbours`), the x2 badge under the gems is the boost. Each water has its own colours and plants

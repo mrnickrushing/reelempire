@@ -137,20 +137,37 @@ namespace ReelEmpire.Core
         /// <summary>Time warps: the harbour's idle earnings for that long, at once.</summary>
         public static readonly WarpDef[] Warps =
         {
-            new WarpDef { Name = "Fair Wind", Hours = 1, Gems = 20 },
-            new WarpDef { Name = "Spring Tide", Hours = 4, Gems = 60 },
-            new WarpDef { Name = "A Full Day's Catch", Hours = 24, Gems = 250 },
+            new WarpDef { Name = "Fair Wind", Hours = 1, Gems = 40 },
+            new WarpDef { Name = "Spring Tide", Hours = 4, Gems = 120 },
+            new WarpDef { Name = "A Full Day's Catch", Hours = 24, Gems = 500 },
         };
 
-        public double WarpCash(WarpDef w) { return IdleRate(H) * w.Hours * 3600; }
+        /// <summary>Warps a day. Bought back to back they compound (warp, buy docks, earn faster, warp again), so a
+        /// harbour's first renovation could be bought in minutes: they open after it and are rationed.</summary>
+        public const int WarpsPerDay = 3;
+        public int WarpsLeft { get { return State.warpDay == Today ? Math.Max(0, WarpsPerDay - State.warpCount) : WarpsPerDay; } }
+
+        /// <summary>The steady pace without the Tide Boost (the boost is for playing, as with away earnings).</summary>
+        public double WarpCash(WarpDef w) { return IdleRate(H) / (Boosted ? BoostMult : 1) * w.Hours * 3600; }
+
+        /// <summary>Why a warp can't be bought now (gems aside), or null.</summary>
+        public string WarpBlocked(WarpDef w)
+        {
+            if (!Unlocked("warps")) return "Opens after your first renovation";
+            if (WarpsLeft <= 0) return "No more today: " + WarpsPerDay + " a day";
+            if (WarpCash(w) <= 0) return "Hire skippers for every stage first";
+            return null;
+        }
 
         public bool BuyWarp(int index)
         {
             if (index < 0 || index >= Warps.Length) return false;
             var w = Warps[index];
             double cash = WarpCash(w);
-            if (State.gems < w.Gems || cash <= 0) return false;
+            if (State.gems < w.Gems || WarpBlocked(w) != null) return false;
             State.gems -= w.Gems;
+            if (State.warpDay != Today) { State.warpDay = Today; State.warpCount = 0; }
+            State.warpCount++;
             Pay(H, cash);
             Touch();
             return true;

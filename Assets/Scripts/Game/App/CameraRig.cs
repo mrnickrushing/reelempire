@@ -9,12 +9,23 @@ namespace ReelEmpire.Game
         public Camera Cam { get; private set; }
 
         public const float Pitch = 38f, Yaw = 18f;
-        public Vector3 Focus = new Vector3(18, 0, -2);
+        public Vector3 Focus = new Vector3(18, 0, 14);      // up the quay toward the first docks (OpenOn)
         public float Distance = 150f;
         public const float MinDistance = 70f, MaxDistance = 260f;
         /// <summary>How far the view may pan and zoom: the harbour's by default, a room's while one is visited.</summary>
         public Vector2 LimX = new Vector2(-45, 60), LimZ = new Vector2(-40, 40), LimD = new Vector2(MinDistance, MaxDistance);
         public void ResetLimits() { LimX = new Vector2(-45, 60); LimZ = new Vector2(-40, 40); LimD = new Vector2(MinDistance, MaxDistance); }
+        float _openDistance;
+        /// <summary>The opening view of a harbour with this many docks. The docks run down the quay from the lighthouse
+        /// (Layout.Rows), so the first few are seen from up the quay, clear of the coins and goal card; as the quay fills the
+        /// view moves back to its middle and stands a little further off, so all but the last dock are in sight.</summary>
+        public void OpenOn(int docks)
+        {
+            float t = Mathf.Clamp01((docks - 3) / 5f);
+            Focus.z = Mathf.Lerp(14f, 0f, t);
+            Distance = Mathf.Clamp(_openDistance * Mathf.Lerp(1f, 1.3f, t), MinDistance, MaxDistance);
+            Cut();
+        }
         /// <summary>Jumps straight to the view instead of gliding there (a cut to another place).</summary>
         public void Cut() { _shown = Distance; Place(); }
         float _shown;
@@ -34,7 +45,7 @@ namespace ReelEmpire.Game
             float aspect = Screen.height > 0 ? (float)Screen.width / Screen.height : 1.78f;
             rig.Distance = Mathf.Clamp(325f / aspect, 150f, 250f);      // the same width of harbour on every screen: jetty to market
             if (aspect < 1.6f) rig.Focus.x += 8;      // a tall screen sees further down the shore, where the plots run off to the right
-            rig._shown = rig.Distance;
+            rig._shown = rig._openDistance = rig.Distance;
             rig.Place();
             Instance = rig;
             return rig;

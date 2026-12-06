@@ -26,7 +26,9 @@ namespace ReelEmpire.Core
         }
 
         /// <summary>Renown the player would be paid if they renovated now.</summary>
-        public int RenownWaiting { get { return Math.Max(0, (int)Math.Floor(40 * Math.Sqrt(State.lifetime / 1e9)) - State.renownPaid); } }
+        /// <summary>Renown is 10 x the cube root of lifetime earnings in billions. It was 40 x the square root: a first
+        /// renovation paid about 2,300 renown (x100 income) and every later one followed within minutes.</summary>
+        public int RenownWaiting { get { return Math.Max(0, (int)Math.Floor(10 * Math.Pow(State.lifetime / 1e9, 1.0 / 3) + 1e-9) - State.renownPaid); } }
 
         /// <summary>Rebuilds the harbour on screen from the first jetty: everything it earns from now on is doubled.</summary>
         public bool Renovate()
