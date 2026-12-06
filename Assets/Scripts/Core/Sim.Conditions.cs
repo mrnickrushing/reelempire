@@ -71,6 +71,7 @@ namespace ReelEmpire.Core
                 case Bite.Summer: return Season == 1;
                 case Bite.Autumn: return Season == 2;
                 case Bite.Winter: return Season == 3;
+                case Bite.Christmas: return ChristmasActive;
             }
             return true;
         }
@@ -80,7 +81,7 @@ namespace ReelEmpire.Core
             switch (b)
             {
                 case Bite.Day: return "By day"; case Bite.Night: return "At night"; case Bite.Rain: return "In the rain"; case Bite.Storm: return "In a storm";
-                case Bite.Spring: return "In spring"; case Bite.Summer: return "In summer"; case Bite.Autumn: return "In autumn"; case Bite.Winter: return "In winter";
+                case Bite.Spring: return "In spring"; case Bite.Summer: return "In summer"; case Bite.Autumn: return "In autumn"; case Bite.Winter: return "In winter"; case Bite.Christmas: return "1-26 December";
             }
             return "Any time";
         }

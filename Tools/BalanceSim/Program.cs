@@ -11,7 +11,8 @@
 //
 // SIM_TRACE=1 prints every session and what multiplies income at each sail-on.
 // Flags: seed=N (another run of the dice), casual (three sessions: 10, 10 and 20 minutes), noads, nowarps (gems go on crew chests), ledger (owns the
-// Captain's Ledger), daily (a line a day).
+// Captain's Ledger), daily (a line a day), noxmas (start in March instead of mid-November: no Christmas in the first six weeks).
+// By default day 17 is 1 December: the bot opens each day's advent door and catches the festive fish as they come.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -90,6 +91,7 @@ static class BalanceSim
     static void StartOfSession(bool firstOfDay, bool lastOfDay, int sessionsToday, bool ads, bool warps)
     {
         Track("gift", () => s.ClaimGift());
+        Track("advent", () => { if (s.AdventToday > 0) s.OpenAdvent(s.AdventToday); });
         Track("chest", () => s.OpenChest());
         Track("voyages", () => { for (int i = s.State.voyages.Count - 1; i >= 0; i--) s.CollectVoyage(i); });
         while (s.State.voyages.Count < s.VoyageSlots) s.StartVoyage(lastOfDay ? 2 : 1);
@@ -114,7 +116,7 @@ static class BalanceSim
         if (ads && lastOfDay) while (s.AdOffered(AdReward.Boost) && s.AdsLeft > 0 && s.BoostByAd()) { }      // adverts left at the end of the day
     }
 
-    const double T0 = 19676.0 * 86400;      // a local midnight (UtcOffset 0)
+    static double T0 = 19676.0 * 86400;      // a local midnight (UtcOffset 0): Wednesday 15 November 2023 (noxmas: Wednesday 13 March 2024)
 
     static void Main(string[] a)
     {
@@ -128,6 +130,7 @@ static class BalanceSim
             if (kv[0] == "seed") { seed = uint.Parse(kv[1]); continue; }
             if (kv[0] == "renown") Sim.SailRenown = kv[1].Split(',').Select(int.Parse).ToArray();
         }
+        if (flags.Contains("noxmas")) T0 = 19795.0 * 86400;
         bool ads = !flags.Contains("noads"), warps = !flags.Contains("nowarps"), daily = flags.Contains("daily");
         var sessions = flags.Contains("casual")
             ? new[] { (8.0, 10.0), (13.0, 10.0), (21.0, 20.0) }

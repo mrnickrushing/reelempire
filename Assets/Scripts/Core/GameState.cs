@@ -108,6 +108,7 @@ namespace ReelEmpire.Core
         public List<Tie> ties = new List<Tie>();           // customers delivered to (Sim.Depth)
         public List<Preset> presets = new List<Preset>();  // saved fleet set-ups
         public double mendIn; public long autoMended;      // the Boat Shed mending by itself
+        public int xmasYear, xmasDoors; public long xmasSeenDay = -1;      // Sim.Christmas: the year's calendar (a bit per door) and the day's welcome card
         public List<string> cosmetics = new List<string>(), wearing = new List<string>();     // paint owned, and worn per Sim.Parts
         public List<string> collections = new List<string>(), grounds = new List<string>(), recipes = new List<string>();
         public int tokens;                                 // recruit tokens

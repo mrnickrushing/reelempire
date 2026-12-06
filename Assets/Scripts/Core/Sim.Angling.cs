@@ -106,6 +106,7 @@ namespace ReelEmpire.Core
         {
             if (Focused(H, "collect")) quality += 0.15;       // a collecting harbour knows where the good fish lie
             quality = Math.Max(0, Math.Min(1, quality));
+            var festive = FestiveBite(true); if (festive != null) return festive;
             int roll = (int)(Roll() * 1000), r = 0, acc = 0;
             for (; r < HandPoor.Length - 1; r++) { acc += (int)Math.Round(HandPoor[r] + (HandBest[r] - HandPoor[r]) * quality); if (roll < acc) break; }
             var all = Book.In(H.id);

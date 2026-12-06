@@ -35,6 +35,7 @@ Shader "ReelEmpire/VertexLit"
         float _NightGlow;
         float4 _GlowColor;
         float _SurfaceDetailOn; // global, 1 once the detail array is bound
+        float _SnowCover;       // global, Christmas: how much snow lies on what faces the sky (0 out of season)
         TEXTURE2D_ARRAY(_SurfaceDetail); SAMPLER(sampler_SurfaceDetail);
         // Per layer: meters covered by one texture tile, and how strongly the detail shows.
         static const float kDetailTile[14] = { 1.6, 2.4, 2.0, 2.2, 2.0, 2.4, 3.0, 2.0, 2.0, 1.6, 1.4, 2.0, 1.5, 3.0 };
@@ -162,6 +163,15 @@ Shader "ReelEmpire/VertexLit"
                     float2 nxy = (float2(d.a, d.g) * 2 - 1) * k;
                     float3 tWS = TransformObjectToWorldDir(tOS), bWS = TransformObjectToWorldDir(bOS);
                     normalWS = normalize(normalWS + nxy.x * tWS + nxy.y * bWS);
+                }
+
+                // Christmas: snow on whatever faces the sky, in soft drifts (never on a lamp or a window).
+                if (_SnowCover > 0 && glow < 0.5)
+                {
+                    float up = smoothstep(0.66, 0.92, normalWS.y);
+                    float drift = lt_noise(i.positionWS.xz * 0.3) * 0.55 + lt_noise(i.positionWS.xz * 1.6 + 5.3) * 0.45;
+                    float cover = saturate(up * _SnowCover * smoothstep(0.06, 0.3, drift));
+                    albedo = lerp(albedo, float3(0.84, 0.88, 0.93), cover);
                 }
 
                 InputData inputData = (InputData)0;

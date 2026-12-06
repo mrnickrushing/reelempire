@@ -6,7 +6,7 @@ namespace ReelEmpire.Core
     public enum Rarity { Common, Uncommon, Rare, Epic, Legendary }
 
     /// <summary>When a species bites. Conditions only ever add fish: nothing is taken away in fair weather.</summary>
-    public enum Bite { Any, Day, Night, Rain, Storm, Spring, Summer, Autumn, Winter }
+    public enum Bite { Any, Day, Night, Rain, Storm, Spring, Summer, Autumn, Winter, Christmas }
 
     public sealed class SpeciesDef
     {

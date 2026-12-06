@@ -179,6 +179,11 @@ What the research says a game of this kind needs, and where it is here:
   the crew, the six waters.
 - **Feel**: coins fly to the counter, the counter rolls and jumps, haptics, a rising sound on a held UPGRADE, a card
   for a rare catch.
+- **A season to look forward to**: Christmas, 1-26 December by the player's own date. The whole harbour snows over
+  with a tree and lights on the quay and carols by day, for everyone; once Marta's lessons are done, a door of the
+  advent calendar opens each day (a missed one for 10 gems), five festive fish bite in every water (the epic and the
+  legend only by hand), the December weekends are the Christmas Derby (festive fish x10) and landing all five puts a
+  snowman on the quay every Christmas after. Nothing in it is for sale, and nothing is lost by missing a day.
 - **Reminders**: only about things that have happened in the harbour, at most two, none at night, asked for after the
   first away earnings are collected; never a reward for allowing them.
 

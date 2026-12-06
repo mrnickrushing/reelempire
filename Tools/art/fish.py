@@ -3,7 +3,7 @@
 art-src/free/fish, a picture of each rendered by Blender, and one picture per species made from its model's picture
 with the species' own colouring: Assets/Resources/UI/Species/<species id>.png (dots as underscores).
 
-  python3 -I Tools/art/fish.py fetch | render | species | all     (ai: cuts the paid Higgsfield sheet; making it costs credits)
+  python3 -I Tools/art/fish.py fetch | render | species [water...] | all     (ai: cuts the paid Higgsfield sheet; making it costs credits)
 """
 import colorsys, json, os, re, subprocess, sys, time, urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -44,11 +44,16 @@ S = {
     "arctic": {"Arctic Char": ("trout", 20, 1.1, 1), "Capelin": ("tetra", 190, .3, 1.2), "Polar Cod": ("snapper", 190, .2, 1.1), "Lumpfish": ("puffer", 0, 1, 1), "Snow Crab": ("crab", 20, .4, 1.3), "Redfish": ("fish_k", 0, 1.1, 1),
                "Northern Shrimp": ("shrimp", 0, 1, 1), "Greenland Halibut": ("halibut", 180, .3, .75), "King Crab": ("crab", 0, 1.2, 1), "Wolffish": ("blobfish", 180, .5, .8), "Arctic Skate": ("manta", 0, .4, 1),
                "Sablefish": ("fish_g", 0, .3, .55), "Giant Pacific Octopus": ("octopus", -20, 1.2, .9), "Toothfish": ("toothfish", 0, .77, .9), "Greenland Shark": ("shark_e", 0, .35, .7), "Aurora Char": ("trout", 100, 1.5, 1.05)},
+    # Christmas (Sim.Christmas): washed in festive colours below, and the Candy Cane Wrasse striped.
+    "xmas": {"Holly Bream": ("idol", 0, 1, 1), "Tinsel Minnow": ("tetra", 0, 1, 1.1), "Candy Cane Wrasse": ("gramma", 0, 1, 1), "Frostfin Pike": ("kingfish", 0, 1, 1.05), "Starlight Ray": ("manta", 0, 1, 1.1)},
 }
 
 
 # Legends that gleam: (hue, least saturation, saturation kept) painted over the whole fish.
-GLEAM = {"Golden Koi": (0.115, 0.75, 1.0), "Ghost Salmon": (0.55, 0.0, 0.12), "Aurora Char": (0.45, 0.6, 1.0), "Blue Lobster": (0.6, 0.8, 1.0)}
+GLEAM = {"Golden Koi": (0.115, 0.75, 1.0), "Ghost Salmon": (0.55, 0.0, 0.12), "Aurora Char": (0.45, 0.6, 1.0), "Blue Lobster": (0.6, 0.8, 1.0),
+         "Holly Bream": (0.36, 0.7, 1.0), "Tinsel Minnow": (0.58, 0.0, 0.15), "Frostfin Pike": (0.54, 0.45, 0.8), "Starlight Ray": (0.13, 0.8, 1.0)}
+STRIPES = {"Candy Cane Wrasse"}         # red and white bands, like a candy cane
+SPARKLE = {"Tinsel Minnow", "Starlight Ray", "Frostfin Pike"}     # a few star glints on the fish
 
 
 def fetch():
@@ -80,11 +85,12 @@ def render(only=None):
     print(len([j for j in jobs if os.path.exists(j["out"])]), "of", len(jobs), "pictures", (r.stdout + r.stderr)[-300:] if r.returncode else "")
 
 
-def species():
-    from PIL import Image
+def species(only=None):
+    from PIL import Image, ImageDraw
     os.makedirs(OUT, exist_ok=True)
     n = 0
     for harbour, table in S.items():
+        if only and harbour not in only: continue
         for name, (base, hue, sat, val) in table.items():
             src = os.path.join(SRC, "pic", base + ".png")
             if not os.path.exists(src): print("no picture for", base); continue
@@ -103,6 +109,22 @@ def species():
                         if wash and v > 0.16: h, s = wash[0], max(wash[1], s * wash[2])      # the whole fish in one metal, the eye left dark
                         r2, g2, b2 = colorsys.hsv_to_rgb((h + hue / 360) % 1, min(1, s * sat * 1.3), min(1, v * val * 1.12))
                         px[x, y] = (int(r2 * 255), int(g2 * 255), int(b2 * 255), a)
+            if name in STRIPES:      # diagonal bands across the body: red, then white
+                px = im.load()
+                for y in range(256):
+                    for x in range(256):
+                        r, g, b, a = px[x, y]
+                        if a == 0: continue
+                        v = max(r, g, b) / 255
+                        red = ((x + y) // 22) % 2 == 0
+                        px[x, y] = (int(235 * v + 20), int(40 * v + 10), int(50 * v + 10), a) if red else (int(250 * min(1, v * 1.2)), int(246 * min(1, v * 1.2)), int(240 * min(1, v * 1.2)), a)
+            if name in SPARKLE:      # four-pointed glints where the fish is
+                d = ImageDraw.Draw(im); alpha = im.split()[3]
+                for k, (gx, gy) in enumerate([(0.32, 0.38), (0.6, 0.3), (0.5, 0.62), (0.75, 0.55), (0.24, 0.6)]):
+                    cx, cy = int(gx * 256), int(gy * 256)
+                    if alpha.getpixel((cx, cy)) < 200 or max(im.getpixel((cx, cy))[:3]) < 90: continue      # on the fish, not its shadow
+                    rr = 9 if k % 2 == 0 else 6
+                    d.polygon([(cx, cy - rr), (cx + rr // 3, cy - rr // 3), (cx + rr, cy), (cx + rr // 3, cy + rr // 3), (cx, cy + rr), (cx - rr // 3, cy + rr // 3), (cx - rr, cy), (cx - rr // 3, cy - rr // 3)], fill=(255, 255, 240, 255))
             sid = harbour + "_" + name.lower().replace(" ", "_").replace("'", "")
             im.save(os.path.join(OUT, sid + ".png")); n += 1
     print(n, "species pictures in", OUT)
@@ -181,6 +203,6 @@ def credits():
 cmd = sys.argv[1] if len(sys.argv) > 1 else "all"
 if cmd in ("fetch", "all"): fetch()
 if cmd in ("render", "all"): render(sys.argv[2:] or None)
-if cmd in ("species", "all"): species()
+if cmd in ("species", "all"): species(sys.argv[2:] if cmd == "species" and len(sys.argv) > 2 else None)
 if cmd == "credits": credits()
 if cmd == "ai": ai()

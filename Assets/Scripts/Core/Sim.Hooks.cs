@@ -39,7 +39,7 @@ namespace ReelEmpire.Core
             int n = State.goalIndex - Goals.Count;
             if (h.berths.Count < Content.Berths.Length && n % 3 == 0) { State.goalKind = 5; State.goalTarget = h.berths.Count + 1; return; }
             int kind = n % 5;
-            if (kind == 4 && SpeciesCaught >= Book.Species.Count) kind = 3;
+            if (kind == 4 && CaughtIn(h.id) > Book.In(h.id).Count - 2) kind = 3;       // two new ones must still be in this water
             State.goalKind = kind;
             switch (kind)
             {
@@ -135,6 +135,7 @@ namespace ReelEmpire.Core
             switch (feature)
             {
                 case "book": return State.trips > 0;
+                case "christmas": return ChristmasActive;
                 case "awards": return State.goalIndex >= 3 || veteran;
                 case "today": return State.goalIndex >= 5 || veteran;
                 case "boost": return State.goalIndex >= 7 || State.boostUsedAt.Count > 0 || veteran;

@@ -126,6 +126,13 @@ namespace ReelEmpire.Core
         public TargetPlan Plan(SpeciesDef sp)
         {
             var p = new TargetPlan { Species = sp, Caught = Entry(sp.Id) != null };
+            if (IsFestive(sp))
+            {
+                p.Where = "Every water"; p.Open = true; p.Here = true; p.When = BiteText(sp.When); p.BitingNow = Biting(sp); p.Bait = "Any bait";
+                p.Next = !ChristmasSeason ? "A Christmas fish: it bites from 1 to 26 December." : !ChristmasActive ? "A Christmas fish: it bites once Marta's lessons are done."
+                    : sp.Rarity >= Rarity.Epic ? "Fish by hand (FISH): only a hand line brings this one in." : "Any boat may bring it in, and a hand line (FISH) most often.";
+                return p;
+            }
             var def = Content.Harbour(sp.Harbour);
             int hi = State.harbours.FindIndex(x => x.id == sp.Harbour);
             p.Where = def.Name; p.Open = hi >= 0; p.Here = hi == State.at;

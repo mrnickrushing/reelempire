@@ -125,6 +125,7 @@ namespace ReelEmpire.Game
             float y = 0;
             foreach (var c in Sim.Collections)
             {
+                if (!s.CollectionShown(c)) continue;
                 bool claimed = s.CollectionClaimed(c.Id); int have = claimed ? c.Need : Math.Min(c.Need, c.Have(s)); bool done = have >= c.Need; string id = c.Id; var def = c;
                 y = Entry(y, Ui.Ic("target"), Ui.Ink, c.Name + "  <size=24><color=#5A6E82>" + have + " / " + c.Need + "</color></size>",
                     c.Blurb + ".  Reward: " + c.DecorName.ToLowerInvariant() + " and " + c.Gems + " gems.",
@@ -135,7 +136,7 @@ namespace ReelEmpire.Game
                         Sfx.Play("star", 0.9f); Haptics.Success(); CoinBurst(10);
                         Toast(def.DecorName + " now stands in your harbour. +" + def.Gems + " gems");
                         GameRoot.Instance.Save(); ShowCollections();
-                    }) : null, claimed ? "IN THE HARBOUR" : null, done && !claimed);
+                    }) : null, claimed ? (c.Christmas && !s.ChristmasSeason ? "BACK AT CHRISTMAS" : "IN THE HARBOUR") : null, done && !claimed);
             }
             y = Heading(y, "THE TOWN: it builds as you fill orders (" + s.State.ordersDone + " so far)");
             foreach (var t in Sim.Town)

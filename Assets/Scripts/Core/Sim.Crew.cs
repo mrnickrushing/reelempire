@@ -82,6 +82,12 @@ namespace ReelEmpire.Core
         {
             if (withGems) { if (State.gems < ChestGems) return null; State.gems -= ChestGems; }
             else { if (!ChestFree) return null; State.chestAt = RealNow() + ChestEvery; }
+            return GiveChest();
+        }
+
+        /// <summary>A crew chest's card (and its recruit token), however the chest was come by.</summary>
+        CrewDef GiveChest()
+        {
             State.chestsOpened++; State.chestsSinceEpic++; State.chestsSinceLegend++;
             int roll = (int)(Roll() * 100), r = 0, acc = 0;
             for (; r < ChestOdds.Length - 1; r++) { acc += ChestOdds[r]; if (roll < acc) break; }
