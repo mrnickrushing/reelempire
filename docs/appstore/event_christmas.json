@@ -1,0 +1,12 @@
+{
+ "_note": "App Store in-app event for Christmas (approved by the owner 2026-12-06). Create it in App Store Connect > In-App Events once the build with Christmas (PR #24) is live: Apple wants the event to be in the version on sale. Deep link: none (the XMAS button opens it).",
+ "reference_name": "Christmas 2026",
+ "badge": "Special Event",
+ "name": "Christmas at the Harbour",
+ "short_description": "Snow, an advent calendar and five festive fish to catch.",
+ "long_description": "From 1 to 26 December the harbour is dressed for Christmas. Open a door of the advent calendar every day, catch five festive fish found in every water, score 10x points in the Christmas Derby on the December weekends, and land all five for a snowman on your quay every Christmas.",
+ "starts": "as soon as approved",
+ "ends": "2026-12-26T23:59 local",
+ "purpose": "Appropriate for all users",
+ "priority": "High"
+}
