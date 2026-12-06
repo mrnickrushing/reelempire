@@ -45,11 +45,13 @@ platform code, tools and conventions are the same.
   restore), MORE (sound, music, battery saver, reminders, statistics, Sign in with Apple, name, iCloud, Game Center,
   rate, privacy, support, credits, delete account). `Frame` + `Entry` build them; the in-game credits are
   `CreditsText`: keep them in step with `CREDITS.md`.
-- The long game (`Core/Sim.Progress.cs`): `Renovate` (all eight berths + cash; the harbour starts again at x2, up to
-  five times; pays renown = 10 x cbrt(lifetime / 1e9), +2% income everywhere each; it was 40 x sqrt, which made every renovation after
-  the first take minutes), `OpenNextHarbour` (after one
-  renovation, paid in the newest harbour's cash), `Travel`, and the Tide Boost (`UseBoost`: three free charges, one
-  back every 4 h, x2 for an hour each, 8 h at most; away earnings ignore it). UI: the ribbon opens HARBOURS
+- The long game (`Core/Sim.Progress.cs`): six waters in a row instead of rebirths (2026-12-06, the user's call). With
+  all eight docks open and `SailCosts[i]` x the water's `Scale` in cash, `OpenNextHarbour` sails on: the water left
+  behind stops for good (no travelling back, no idle earnings; `CollectAway` pays only the water on screen), the next
+  starts from one jetty, and `SailRenown[i]` renown is paid (30/120/400/1200/3250 = x101 by Frostmere, +2% income
+  each; a set amount, not counted from lifetime earnings: that made every bonus feed the next). Older saves keep
+  their renovation x2s and renown, and `Repair` puts them on their newest water. The Tide Boost (`BoostByAd`) is x2
+  for 5 minutes (`BoostLasts`), 30 at most, while playing. UI: the ribbon opens THE VOYAGE
   (`Hud.ShowHarbours`), the x2 badge under the gems is the boost. Each water has its own colours and plants
   (`World/Layout.cs` `Theme.For`). Money reads K, M, B, T, aa, ab... (`Format.Money`).
 - First-run tutorial (`UI/Hud.Tutorial.cs`, `GameState.tutorialStep` 0/1/2): Marta's welcome card, then her speech
@@ -94,8 +96,14 @@ platform code, tools and conventions are the same.
   20 minutes of play (`TickMend`, `Mended`). Recruit tokens (`State.tokens`: one a chest, 1-5 a derby placing, two for
   a copy past the top level; `Recruit` a chosen card for 6/15/40/100). Derby formats turn weekly (`FormatOf`:
   Classic, Variety, Hand-Line, Big Ones; rivals and goals scale by `ScaleOf`; the "other skippers are part of the game"
-  line stays). A renovated harbour specialises (`SetFocus`: collecting, processing, voyages, transport; a change
+  line stays). From the second water on a harbour specialises (`SetFocus`: collecting, processing, voyages, transport; a change
   waits a day; `FocusFx`). Telemetry: Preset.saved/used, Crew.recruited, Focus.chosen, Customer.closer.
+- **Balance simulator**: `Tools/BalanceSim` plays the Core rules as a keen free player (five sessions a day, every free
+  reward, six adverts, warps) and prints the day each water is reached and where money and gems came from:
+  `~/.dotnet8/dotnet run -c Release --project Tools/BalanceSim -- 30 [seed=N] [casual] [noads nowarps] [ledger]`.
+  Targets (Dec 2026): Lake left on day 1-2 after about 1.5 h of play, River day 3, Coast day 7, Reef day 13,
+  Frostmere day 24 for a keen player (19-29 casual, 25-35 without adverts; the Captain's Ledger halves it). Rerun it
+  after changing any reward; the bot is very engaged, so compare runs rather than reading them as typical.
 - Meta (`Core/Sim.Meta.cs`, `UI/Hud.Meta.cs`, `World/Decor.cs`): harbour paint (`Cosmetics`, one per part: boats,
   docks, market, lighthouse, bunting; gems only, never earnings; SEE IT in the shop tries it on the harbour itself via
   `HarbourView.PreviewId` with the HUD faded out). Each season has a theme (`SeasonThemes`, `SeasonTheme`) whose paint

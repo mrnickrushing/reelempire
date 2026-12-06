@@ -142,8 +142,8 @@ namespace ReelEmpire.Core
             new WarpDef { Name = "A Full Day's Catch", Hours = 24, Gems = 500 },
         };
 
-        /// <summary>Warps a day. Bought back to back they compound (warp, buy docks, earn faster, warp again), so a
-        /// harbour's first renovation could be bought in minutes: they open after it and are rationed.</summary>
+        /// <summary>Warps a day. Bought back to back they compound (warp, buy docks, earn faster, warp again), so the
+        /// first water could be left behind in minutes: they open in the second and are rationed.</summary>
         public const int WarpsPerDay = 3;
         public int WarpsLeft { get { return State.warpDay == Today ? Math.Max(0, WarpsPerDay - State.warpCount) : WarpsPerDay; } }
 
@@ -153,7 +153,7 @@ namespace ReelEmpire.Core
         /// <summary>Why a warp can't be bought now (gems aside), or null.</summary>
         public string WarpBlocked(WarpDef w)
         {
-            if (!Unlocked("warps")) return "Opens after your first renovation";
+            if (!Unlocked("warps")) return "Opens at Alder River";
             if (WarpsLeft <= 0) return "No more today: " + WarpsPerDay + " a day";
             if (WarpCash(w) <= 0) return "Hire skippers for every stage first";
             return null;

@@ -24,21 +24,23 @@ namespace ReelEmpire.Game
         double _shownCash;
         Image _boostImg; Text _boostText; RectTransform _boostRoot;
 
-        /// <summary>The Tide Boost: an hour of double income for a short ad, if the player wants one.</summary>
+        static string Minutes(double seconds) { return (seconds / 60).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " minutes"; }
+
+        /// <summary>The Tide Boost: five minutes of double income for a short ad, if the player wants one.</summary>
         void UseBoost()
         {
             if (S.AdOffered(AdReward.Boost) && Ads.Ready)
-                Confirm("TIDE BOOST", "Watch a short ad for an hour of double income?" + (S.Boosted ? " It adds to the boost already running." : "") + "\n\n(" + S.AdsLeft + " ads left today)", "WATCH", Ui.Green, () =>
+                Confirm("TIDE BOOST", "Watch a short ad for " + Minutes(S.BoostHour) + " of double income while you play?" + (S.Boosted ? " It adds to the boost already running." : "") + "\n\n(" + S.AdsLeft + " ads left today)", "WATCH", Ui.Green, () =>
                     Ads.Show(ok =>
                     {
-                        if (ok && S.BoostByAd()) { Sfx.Play("star", 0.7f); Haptics.Success(); Toast("Tide Boost! Double income for an hour"); GameRoot.Instance.Save(); }
+                        if (ok && S.BoostByAd()) { Sfx.Play("star", 0.7f); Haptics.Success(); Toast("Tide Boost! Double income for " + Minutes(S.BoostHour)); GameRoot.Instance.Save(); }
                         else if (!ok) Toast("The ad wasn't finished, so there's no boost.");
                     }), "NOT NOW");
             else
             {
                 Sfx.Play("error", 0.5f);
                 Toast(S.AdsLeft <= 0 ? "That's all the ads for today: the Tide Boost is back tomorrow"
-                    : !S.AdOffered(AdReward.Boost) ? "The boost is full: 8 hours at most"
+                    : !S.AdOffered(AdReward.Boost) ? "The boost is full: " + Minutes(Sim.BoostCap) + " at most"
                     : "No ad is ready just now. Try again in a moment.");
             }
         }
@@ -92,7 +94,7 @@ namespace ReelEmpire.Game
             _conditions = Ui.Label("Cond", cond.transform, "", 26, Ui.Ink, TextAnchor.MiddleCenter, false); _conditions.rectTransform.Fill(); _conditions.rectTransform.offsetMin = new Vector2(0, 4);
             var ribbon = Ui.Ribbon("Ribbon", _root, Ui.Coral);
             ribbon.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -8), new Vector2(580, 104));
-            ribbon.raycastTarget = true; ribbon.gameObject.AddComponent<Button>().onClick.AddListener(() => { if (S.Unlocked("harbours")) Open(Page.Harbours); else Toast("Open seven docks here and this is where you renovate and sail on"); });
+            ribbon.raycastTarget = true; ribbon.gameObject.AddComponent<Button>().onClick.AddListener(() => { if (S.Unlocked("harbours")) Open(Page.Harbours); else Toast("Open seven docks here and this is where you sail on to new water"); });
             _harbourName = Ui.Label("Name", ribbon.transform, "", 44, Color.white); _harbourName.rectTransform.Fill(); _harbourName.rectTransform.offsetMin = new Vector2(40, 22); _harbourName.rectTransform.offsetMax = new Vector2(-40, 0); _harbourName.Stroke(2.5f);
 
             // The chain along the bottom: boats, dock, hall, market, joined by arrows.
@@ -157,7 +159,7 @@ namespace ReelEmpire.Game
             _rate.text = idle > 0 ? "+" + Format.Money(idle) + "/s" : "TAP TO WORK";
             ((Image)_rate.transform.parent.GetComponent<Image>()).color = idle > 0 ? Ui.Green : Ui.Gold;
             _gems.text = s.State.gems.ToString("N0");
-            _harbourName.text = s.Def.Name.ToUpperInvariant() + (h.renovations > 0 ? "  x" + Format.Money(Math.Pow(2, h.renovations)) : "");
+            _harbourName.text = s.Def.Name.ToUpperInvariant() + (h.renovations > 0 ? "  x" + Format.Money(Math.Pow(2, h.renovations)) : "");      // renovations: older saves only
             _conditions.text = (s.IsNight ? "Night" : "Day") + "  •  " + WeatherName(s.Weather) + "  •  " + Sim.SeasonNames[s.Season];
 
             bool watch = s.AdOffered(AdReward.Boost) && Ads.Ready;

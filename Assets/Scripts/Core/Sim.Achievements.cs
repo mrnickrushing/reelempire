@@ -37,10 +37,10 @@ namespace ReelEmpire.Core
             new AchievementDef { Id = "crew6", Name = "All Hands", Blurb = "Sign on six of the crew", Gems = 20, Have = s => s.State.crew.Count, Need = 6 },
             new AchievementDef { Id = "crew12", Name = "Full Complement", Blurb = "Sign on all twelve of the crew", Gems = 50, Have = s => s.State.crew.Count, Need = 12 },
             new AchievementDef { Id = "voyages10", Name = "Sea Legs", Blurb = "Bring 10 voyages home", Gems = 15, Have = s => s.State.voyagesDone, Need = 10 },
-            new AchievementDef { Id = "renovate1", Name = "Fresh Paint", Blurb = "Renovate a harbour", Gems = 25, Have = s => s.State.renovations, Need = 1 },
-            new AchievementDef { Id = "renovate5", Name = "Master Builder", Blurb = "Renovate five times in all", Gems = 50, Have = s => s.State.renovations, Need = 5 },
-            new AchievementDef { Id = "harbour2", Name = "Upriver", Blurb = "Open Alder River", Gems = 20, Have = s => s.State.harbours.Count, Need = 2 },
-            new AchievementDef { Id = "harbour6", Name = "Six Waters", Blurb = "Open every harbour", Gems = 100, Have = s => s.State.harbours.Count, Need = 6 },
+            new AchievementDef { Id = "renovate1", Name = "Salt Water", Blurb = "Sail on to Gull Coast", Gems = 25, Have = s => s.State.harbours.Count, Need = 3 },
+            new AchievementDef { Id = "renovate5", Name = "Warm Water", Blurb = "Sail on to Lantern Reef", Gems = 50, Have = s => s.State.harbours.Count, Need = 4 },
+            new AchievementDef { Id = "harbour2", Name = "Upriver", Blurb = "Sail on to Alder River", Gems = 20, Have = s => s.State.harbours.Count, Need = 2 },
+            new AchievementDef { Id = "harbour6", Name = "Six Waters", Blurb = "Reach Frostmere, the last water", Gems = 100, Have = s => s.State.harbours.Count, Need = 6 },
         };
 
         public int MostBerths { get { int n = 0; foreach (var h in State.harbours) n = Math.Max(n, h.berths.Count); return n; } }

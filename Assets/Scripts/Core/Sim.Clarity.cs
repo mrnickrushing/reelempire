@@ -133,8 +133,8 @@ namespace ReelEmpire.Core
             // The bait: Glow Bait if the hour or the weather keeps it away, Spinners or Chum for the rarer fish, else worms.
             int want = sp.When != Bite.Any && !p.BitingNow ? 3 : sp.Rarity >= Rarity.Epic ? 4 : sp.Rarity >= Rarity.Rare ? 2 : 0;
             p.Bait = want == 0 ? "Any bait (Worms bring the most)" : Baits[want].Name;
-            if (!p.Open) { p.Next = "Open " + def.Name + " first, from HARBOURS."; return p; }
-            if (!p.Here) { p.Next = "Sail to " + def.Name + ": tap the harbour's name."; return p; }
+            if (!p.Open) { p.Next = "It lives at " + def.Name + ", further on: sail on from the harbour's name."; return p; }
+            if (!p.Here) { p.Next = "It lived at " + def.Name + ", left behind: it can't be caught now."; return p; }
             var h = H;
             if (want > 0)
             {

@@ -73,7 +73,7 @@ namespace ReelEmpire.Game
             var does = Ui.Label("D", card, w.Does + ".", 32, Ui.Ink, TextAnchor.MiddleCenter, false); does.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -92), new Vector2(840, 50));
             string text = (lv > 0 ? "<b>Level " + lv + ":</b>  " + w.Says(lv) : "<b>Not built yet.</b>")
                 + (done ? "\n\nAs fine as it can be made." : "\n<color=#1E9E4A><b>Level " + (lv + 1) + ":</b>  " + w.Says(lv + 1) + "</color>")
-                + "\n\n<size=24><color=#5A6E82>Works belong to this harbour: a renovation starts them again with everything else.</color></size>";
+                + "\n\n<size=24><color=#5A6E82>Works belong to this harbour: they stay behind when you sail on.</color></size>";
             var t = Ui.Label("T", card, text, 30, Ui.Ink, TextAnchor.UpperCenter, false); t.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -160), new Vector2(840, 260));
             if (!done)
             {
@@ -106,7 +106,7 @@ namespace ReelEmpire.Game
                     },
                     known ? "KNOWN" : null, known || blocked == null);
             }
-            y = Heading(y, "What is learned here is kept for good, in every harbour and through every renovation.");
+            y = Heading(y, "What is learned here is kept for good, in every water you sail on to.");
             EndList(-y);
         }
     }

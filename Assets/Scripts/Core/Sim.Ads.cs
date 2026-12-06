@@ -16,7 +16,7 @@ namespace ReelEmpire.Core
 
         public int AdsLeft { get { return State.adDay == Today ? Math.Max(0, AdsPerDay - State.adCount) : AdsPerDay; } }
 
-        double BoostHour { get { return BoostLasts * (Logbook("tide") ? 1.5 : 1); } }
+        public double BoostHour { get { return BoostLasts * (Logbook("tide") ? 1.5 : 1); } }
 
         /// <summary>Whether this reward can be offered right now (something to gain, and adverts left today).</summary>
         public bool AdOffered(AdReward reward)

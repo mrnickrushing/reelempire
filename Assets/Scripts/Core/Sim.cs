@@ -6,8 +6,8 @@ namespace ReelEmpire.Core
     public enum Stage { Berth, Dock, Hall, Market }
 
     /// <summary>
-    /// The game's rules. The harbour on screen runs boat by boat and round by round (<see cref="Tick"/>); the others
-    /// earn at their idle rate. Fish are counted in units worth one coin fresh; the hall multiplies what it works.
+    /// The game's rules. The harbour on screen runs boat by boat and round by round (<see cref="Tick"/>); the waters
+    /// left behind are still. Fish are counted in units worth one coin fresh; the hall multiplies what it works.
     /// </summary>
     public sealed partial class Sim
     {
@@ -59,12 +59,6 @@ namespace ReelEmpire.Core
             }
         }
 
-        /// <summary>The harbours that aren't on screen earn at their idle rate.</summary>
-        public void TickOthers(double dt)
-        {
-            for (int i = 0; i < State.harbours.Count; i++)
-                if (i != State.at) Pay(State.harbours[i], IdleRate(State.harbours[i]) * dt);
-        }
 
         void Step(HarbourState h, float dt)
         {

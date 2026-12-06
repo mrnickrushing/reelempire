@@ -116,7 +116,6 @@ namespace ReelEmpire.Game
             AppleAccount.Update();
             if (!_ready) return;
             Sim.Tick(Time.deltaTime * Speed);
-            Sim.TickOthers(Time.deltaTime * Speed);
             GameCenter.Sync(Sim);
             if (Sim.State.tutorialStep == 2) Ads.Start();      // no advert SDK while Marta is still teaching
             Ads.Tick();
