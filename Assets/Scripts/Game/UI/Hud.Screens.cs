@@ -577,12 +577,12 @@ namespace ReelEmpire.Game
             var s = S;
             Frame("SHOP" + (Store.Testing ? " (TEST)" : ""));
             float y = 0;
-            y = Heading(y, "TIME WARPS: your harbour's earnings, right now");
+            y = Heading(y, "TIME WARPS: your harbour's earnings, right now" + (s.Unlocked("warps") ? " (" + s.WarpsLeft + " of " + Sim.WarpsPerDay + " left today)" : ""));
             for (int i = 0; i < Sim.Warps.Length; i++)
             {
-                var w = Sim.Warps[i]; int k = i; double cash = s.WarpCash(w);
-                y = Entry(y, Ui.Art("coin"), Color.white, w.Name, cash > 0 ? "+" + Format.Money(cash) + ": " + (w.Hours < 24 ? w.Hours + " hour" + (w.Hours > 1 ? "s" : "") : "a whole day") + " of work at once" : "Hire skippers for every stage first",
-                    w.Gems + " GEMS", Ui.Grape, cash > 0 && s.State.gems >= w.Gems ? (Action)(() => { if (S.BuyWarp(k)) { Sfx.Play("coin", 0.9f); Toast("+" + Format.Money(cash)); GameRoot.Instance.Save(); ShowShop(); } }) : null);
+                var w = Sim.Warps[i]; int k = i; double cash = s.WarpCash(w); string blocked = s.WarpBlocked(w);
+                y = Entry(y, Ui.Art("coin"), Color.white, w.Name, blocked ?? "+" + Format.Money(cash) + ": " + (w.Hours < 24 ? w.Hours + " hour" + (w.Hours > 1 ? "s" : "") : "a whole day") + " of work at once",
+                    w.Gems + " GEMS", Ui.Grape, blocked == null && s.State.gems >= w.Gems ? (Action)(() => { if (S.BuyWarp(k)) { Sfx.Play("coin", 0.9f); Toast("+" + Format.Money(cash)); GameRoot.Instance.Save(); ShowShop(); } }) : null);
             }
             y = Heading(y, "FOR GOOD: bought once, kept for ever");
             foreach (var prod in Sim.Products)

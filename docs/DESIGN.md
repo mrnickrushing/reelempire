@@ -70,7 +70,7 @@ Throughput of the chain is the minimum of its stages; the HUD's chain bar shows 
    the current one's milestone list.
 2. **Renovation** (per harbour, up to 5 times): resets that harbour's levels and cash for a permanent x2 / x4 / x8 /
    x16 / x32 income multiplier there. The panel shows exactly what is kept and gained.
-3. **Renown** (global): `floor(40 x sqrt(lifetime cash / 1e9))`, paid as the difference at each renovation; every
+3. **Renown** (global): `floor(10 x cbrt(lifetime cash / 1e9))` (was 40 x sqrt: x100 income after the first renovation), paid as the difference at each renovation; every
    point is +2% income everywhere. Spent in the **Skipper's Logbook** (research): offline hours, boost length, ability
    cooldowns, cheaper berths, voyage speed.
 4. **Skippers and crew.** A skipper per stage is hired for cash and runs it without taps (the first is free). Crew
@@ -131,7 +131,8 @@ Added after the first TestFlight build, when the game was "upgrade and wait" and
 | reelempire.fleet | Non-consumable | $4.99 | Second voyage slot, for good |
 | reelempire.season | Non-renewing | $7.99 | The premium track of the current season |
 
-Gems are also earned by playing and are spent on time warps (1 h / 4 h / 24 h of income), crew chests, finishing a
+Gems are also earned by playing and are spent on time warps (1 h / 4 h / 24 h of income for 40 / 120 / 500 gems; they open after the first
+renovation, three a day, at the pace without the Tide Boost), crew chests, finishing a
 voyage, an extra DOUBLE. Not in 1.0: a subscription, a piggy bank, event passes.
 
 ## Reminders (local notifications, at most four planned, never two within ten minutes)

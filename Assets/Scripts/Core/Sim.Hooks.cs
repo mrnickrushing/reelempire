@@ -147,6 +147,7 @@ namespace ReelEmpire.Core
                 case "wear": return berths >= 3 && coached || veteran;
                 case "research": return State.notes > 0 || State.research.Count > 0 || veteran;
                 case "orders": return berths >= 4 || State.ordersDone > 0 || State.orders.Count > 0 || veteran;
+                case "warps": return veteran;      // not in Features: no news card, the shop says when they open
             }
             return true;
         }

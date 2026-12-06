@@ -31,6 +31,7 @@ namespace ReelEmpire.Game
             go.transform.SetParent(parent, false);
             Instance = go.AddComponent<HarbourView>();
             Instance.Rebuild();
+            CameraRig.Instance?.OpenOn(GameRoot.Sim.H.berths.Count);
             return Instance;
         }
 
