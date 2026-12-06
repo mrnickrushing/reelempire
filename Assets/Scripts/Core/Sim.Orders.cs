@@ -71,7 +71,7 @@ namespace ReelEmpire.Core
                     var sp = pool[(int)(Roll() * pool.Count)];
                     o.kind = (int)OrderKind.Species; o.species = sp.Id;
                     o.need = sp.Rarity == Rarity.Common ? 5 + (int)(Roll() * 6) : 3 + (int)(Roll() * 3);
-                    o.cashSeconds = 240; o.gems = sp.Rarity == Rarity.Common ? 2 : 4;
+                    o.cashSeconds = 120; o.gems = sp.Rarity == Rarity.Common ? 2 : 4;
                     return o;
                 }
                 kind = (int)OrderKind.Rarity;
@@ -82,7 +82,7 @@ namespace ReelEmpire.Core
                 bool rare = Roll() < (h.berths.Count >= 5 ? 0.5 : 0.25);
                 o.rarity = (int)(rare ? Rarity.Rare : Rarity.Uncommon);
                 o.need = rare ? 2 + (int)(Roll() * 3) : 6 + (int)(Roll() * 7);
-                o.cashSeconds = rare ? 420 : 240; o.gems = rare ? 6 : 3;
+                o.cashSeconds = rare ? 200 : 120; o.gems = rare ? 6 : 3;
                 return o;
             }
             // So much of a product: three to six minutes of the hall or the harbour at its present pace.
@@ -97,7 +97,7 @@ namespace ReelEmpire.Core
             if (o.goods > 0) pace = Math.Min(pace, StageOut(Content.HallBase, h.hall) * DefOf(h).Scale * Content.Goods[o.goods].Speed * Fx(h, "hall"));
             double seconds = 180 + Roll() * 180;
             o.need = Math.Max(10, Math.Round(pace * seconds));
-            o.cashSeconds = (int)(seconds * (1.2 + o.goods * 0.2)); o.gems = 1 + o.goods;
+            o.cashSeconds = (int)(seconds * (0.5 + o.goods * 0.1)); o.gems = 1 + o.goods;      // half the time it took and a little more for a worked line (it was 1.2x to 2x: +50% income)
             return o;
         }
 

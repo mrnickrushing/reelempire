@@ -20,7 +20,7 @@ namespace ReelEmpire.Core
 
     /// <summary>
     /// The harbour's works and the chart room's research. Works stand on plots round the harbour and belong to it
-    /// (a renovation clears them with everything else); research is paid for in notes, which come from filled
+    /// (they stay behind when the fleet sails on); research is paid for in notes, which come from filled
     /// orders and from every species landed for the first time, and is never lost.
     /// </summary>
     public sealed partial class Sim

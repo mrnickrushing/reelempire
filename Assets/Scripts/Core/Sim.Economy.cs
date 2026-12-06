@@ -101,15 +101,12 @@ namespace ReelEmpire.Core
             return IdleRate(H) / (Boosted ? BoostMult : 1) * Math.Min(seconds, AwayCap);      // the boost is for playing, not for sleeping
         }
 
-        /// <summary>Pays the time away: the harbour on screen gets <paramref name="mult"/> times its share, the others theirs.</summary>
+        /// <summary>Pays the time away, <paramref name="mult"/> times over (the waters left behind are still).</summary>
         public double CollectAway(double seconds, double mult = 1)
         {
             double got = AwayEarnings(seconds) * mult;
             MendAway(seconds);       // paid at the wear the boats came home with; the rest did them good
             Pay(H, got);
-            if (seconds >= 60)
-                for (int i = 0; i < State.harbours.Count; i++)
-                    if (i != State.at) Pay(State.harbours[i], IdleRate(State.harbours[i]) * Math.Min(seconds, AwayCap));
             Touch();
             return got;
         }

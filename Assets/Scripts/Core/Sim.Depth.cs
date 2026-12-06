@@ -20,7 +20,7 @@ namespace ReelEmpire.Core
     /// <summary>
     /// Depth: fish that fight in their own ways, customers who come to know the harbour (and their favourite lines),
     /// saved fleet set-ups, the Boat Shed's crew mending boats by itself, recruit tokens to pick a crew card, derbies
-    /// whose rules change each weekend, and what a renovated harbour specialises in.
+    /// whose rules change each weekend, and what a harbour specialises in (from the second water on).
     /// </summary>
     public sealed partial class Sim
     {
@@ -263,7 +263,7 @@ namespace ReelEmpire.Core
             State.derbyScore += pts;
         }
 
-        // ---- renovation focus ----
+        // ---- a water's specialism (from the second water on) ----
 
         public static readonly string[] Focuses = { "collect", "process", "voyage", "transport" };
         public static readonly string[] FocusNames = { "Collecting", "Processing", "Voyages", "Transport" };
@@ -276,17 +276,18 @@ namespace ReelEmpire.Core
         };
         public const double FocusChangeEvery = 86400;
 
-        public string FocusOf(HarbourState h) { return h.renovations > 0 ? h.focus ?? "" : ""; }
+        public bool FocusOpen(HarbourState h) { return h.renovations > 0 || WaterIndex(h) > 0; }
+        public string FocusOf(HarbourState h) { return FocusOpen(h) ? h.focus ?? "" : ""; }
         bool Focused(HarbourState h, string f) { return FocusOf(h) == f; }
 
-        /// <summary>Whether the focus can be changed now (free, once a day, in a renovated harbour).</summary>
+        /// <summary>Whether the focus can be changed now (free, once a day).</summary>
         public double FocusChangeIn(HarbourState h) { return Math.Max(0, h.focusAt + FocusChangeEvery - RealNow()); }
 
-        /// <summary>Picks or changes a renovated harbour's focus. The first pick is free at any time; a change waits a day.</summary>
+        /// <summary>Picks or changes the harbour's focus. The first pick is free at any time; a change waits a day.</summary>
         public bool SetFocus(string f)
         {
             var h = H;
-            if (h.renovations < 1 || Array.IndexOf(Focuses, f) < 0 || h.focus == f) return false;
+            if (!FocusOpen(h) || Array.IndexOf(Focuses, f) < 0 || h.focus == f) return false;
             if (!string.IsNullOrEmpty(h.focus) && FocusChangeIn(h) > 0) return false;
             h.focus = f; h.focusAt = RealNow();
             Touch();

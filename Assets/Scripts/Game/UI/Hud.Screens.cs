@@ -99,7 +99,7 @@ namespace ReelEmpire.Game
             { "TODAY", "Free things to collect each day: a gift, three tasks, and boats you can send away for cash and gems." },
             { "THE CREW", "A hand on duty speeds up their part of the harbour and has a skill to call on from the main screen." },
             { "WEEKEND DERBY", "Every fish landed this weekend scores points. Reach the marks for gems and beat the other skippers." },
-            { "HARBOURS", "Your waters. Open the next one, or renovate this one to earn more from the start." },
+            { "HARBOURS", "The voyage: the water you're on, and the next one to sail on to." },
             { "SPECIES BOOK", "Every kind of fish you've landed. A new one pays gems; a full page earns 10% more in that water." },
             { "AWARDS", "Prizes for things you've done in your harbours. Tap a green one to take it." },
             { "SHOP", "Gems speed things up. Everything here is optional: the whole game can be played free." },
@@ -281,7 +281,7 @@ namespace ReelEmpire.Game
             };
             y = Entry(y, Ui.Art("star"), Color.white, "Crew chest", s.ChestFree ? "One card. Your free chest is ready." : "One card. The next free chest is ready in " + Format.Time(s.ChestIn) + ".",
                 s.ChestFree ? "OPEN FREE" : Sim.ChestGems + " GEMS", s.ChestFree ? Ui.Gold : Ui.Grape, () => got(S.OpenChest(!S.ChestFree)), null, s.ChestFree);
-            var odds = Ui.Label("Odds", _list, "Odds: Common " + Sim.ChestOdds[0] + "%  ·  Rare " + Sim.ChestOdds[1] + "%  ·  Epic " + Sim.ChestOdds[2] + "%  ·  Legendary " + Sim.ChestOdds[3] + "%.  The 10th chest without an Epic or better always holds one.", 24, Ui.Dim, TextAnchor.MiddleLeft, false);
+            var odds = Ui.Label("Odds", _list, "Odds: Common " + Sim.ChestOdds[0] + "%  ·  Rare " + Sim.ChestOdds[1] + "%  ·  Epic " + Sim.ChestOdds[2] + "%  ·  Legendary " + Sim.ChestOdds[3] + "%.  The " + Sim.ChestPity + "th chest without an Epic or better always holds one, and the " + Sim.LegendPity + "th without a Legendary holds Captain Brannock.", 24, Ui.Dim, TextAnchor.MiddleLeft, false);
             odds.rectTransform.Band(true, y, 44, 10); y -= 52;
             y = Entry(y, Ui.Ic("medal"), Ui.Ink, "Recruit tokens: " + s.State.tokens,
                 "Every chest brings one; a derby placing brings 1 to 5. Spend them on the card you want: Common " + Sim.RecruitCost(Sim.Crew[0]) + ", Rare 15, Epic 40, Legendary 100.", null, Ui.Off, null, null);
@@ -447,21 +447,27 @@ namespace ReelEmpire.Game
         void ShowHarbours()
         {
             var s = S; var h = H;
-            Frame("HARBOURS");
+            Frame("THE VOYAGE");
             float y = 0;
-            y = Heading(y, "RENOWN " + s.State.renown + ":  +" + Mathf.RoundToInt((float)(s.State.renown * Sim.RenownEach * 100)) + "% income in every harbour");
-            // Renovating the harbour on screen.
-            string blocked = s.RenovationBlocked(h);
-            if (h.renovations < Sim.MaxRenovations)
+            y = Heading(y, "RENOWN " + s.State.renown + ":  +" + Mathf.RoundToInt((float)(s.State.renown * Sim.RenownEach * 100)) + "% income");
+            // Every water in order: those left behind, the one the fleet is on, the next to sail on to, and the rest unseen.
+            int at = s.WaterIndex(h);
+            for (int i = 0; i < Content.Harbours.Length; i++)
             {
-                int gain = s.RenownWaiting;
-                y = Entry(y, Ui.Art("star"), Color.white, "Renovate " + s.Def.Name + "  (x" + Format.Money(Math.Pow(2, h.renovations)) + " ▸ x" + Format.Money(Math.Pow(2, h.renovations + 1)) + ")",
-                    "Start again from the Old Jetty, earning double here for good" + (gain > 0 ? ", and +" + gain + " renown" : "") + (h.renovations == 0 ? ", then pick what it specialises in." : ".") + (blocked != null ? "  " + blocked + "." : ""),
-                    Format.Money(s.RenovationCost(h)), Ui.Gold, blocked == null ? (Action)AskRenovate : null);
+                var d = Content.Harbours[i]; var pic = Resources.Load<Sprite>("UI/Species/" + Book.In(d.Id)[15].Id.Replace('.', '_'));
+                if (i < at) y = Entry(y, pic, new Color(1, 1, 1, 0.45f), d.Name, d.Water + "  ·  left behind  ·  " + s.CaughtIn(d.Id) + " of " + Book.In(d.Id).Count + " species caught", null, Ui.Off, null, "DONE", true);
+                else if (i == at) y = Entry(y, pic, Color.white, d.Name, d.Water + "  ·  " + h.berths.Count + " docks  ·  " + (s.IdleRate(h) > 0 ? "+" + Format.Money(s.IdleRate(h)) + "/s" : "needs skippers to earn by itself"), null, Ui.Blue, null, "YOU ARE HERE", true);
+                else if (i == at + 1)
+                {
+                    string why = s.NextHarbourBlocked;
+                    y = Entry(y, Ui.Ic("compass"), Ui.Ink, "Sail on to " + d.Name, d.Blurb + "  +" + s.RenownWaiting + " renown." + (why != null ? "  " + why + "." : ""), Format.Money(s.NextHarbourCost), Ui.Green,
+                        why == null ? (Action)AskSailOn : null);
+                }
             }
-            else y = Entry(y, Ui.Art("star"), Color.white, s.Def.Name + " is fully renovated", "x32 income here, for good.", null, Ui.Off, null, "DONE", true);
-            // A renovated harbour specialises: picked freely the first time, changed once a day after that.
-            if (h.renovations > 0)
+            int more = Content.Harbours.Length - at - 2;
+            if (more > 0) y = Entry(y, Ui.Ic("compass"), new Color(0.086f, 0.196f, 0.31f, 0.35f), "?", more == 1 ? "One more water further on, the last." : more + " more waters further on, each worth far more than the last.", null, Ui.Off, null, "", false);
+            // From the second water on, the harbour on screen specialises: picked freely the first time, changed once a day after that.
+            if (s.FocusOpen(h))
             {
                 string focus = s.FocusOf(h); double wait = string.IsNullOrEmpty(focus) ? 0 : s.FocusChangeIn(h);
                 y = Heading(y, "WHAT " + s.Def.Name.ToUpperInvariant() + " SPECIALISES IN" + (string.IsNullOrEmpty(focus) ? ": pick one" : wait > 0 ? "  (can change in " + Format.Time(wait) + ")" : "  (you can change it now)"));
@@ -473,34 +479,26 @@ namespace ReelEmpire.Game
                         on || wait > 0 ? null : (Action)(() =>
                         {
                             if (!S.SetFocus(f)) return;
-                            Telemetry.Log("Focus.chosen", ("Focus.kind", f), ("Focus.renovations", H.renovations.ToString()));
+                            Telemetry.Log("Focus.chosen", ("Focus.kind", f), ("Focus.water", S.Def.Id));
                             Sfx.Play("confirm", 0.8f); Toast(S.Def.Name + " now specialises in " + Sim.FocusNames[k].ToLowerInvariant()); GameRoot.Instance.Save(); ShowHarbours();
                         }), on ? "CHOSEN" : null, on);
                 }
             }
-            y = Heading(y, "YOUR WATERS");
-            for (int i = 0; i < s.State.harbours.Count; i++)
-            {
-                var hh = s.State.harbours[i]; var d = s.DefOf(hh); int k = i; bool here = i == s.State.at;
-                y = Entry(y, Resources.Load<Sprite>("UI/Species/" + Book.In(d.Id)[15].Id.Replace('.', '_')), Color.white, d.Name,
-                    d.Water + "  ·  " + hh.berths.Count + " docks  ·  x" + Format.Money(Math.Pow(2, hh.renovations)) + "  ·  " + (s.IdleRate(hh) > 0 ? "+" + Format.Money(s.IdleRate(hh)) + "/s" : "needs skippers to earn by itself"),
-                    here ? null : "SAIL THERE", Ui.Blue, here ? null : (Action)(() => { if (S.Travel(k)) { CloseScreen(); Toast("Welcome to " + d.Name); GameRoot.Instance.Save(); } }), here ? "YOU ARE HERE" : null, here);
-            }
-            var next = s.NextHarbour;
-            if (next != null)
-            {
-                string why = s.NextHarbourBlocked;
-                y = Entry(y, Ui.Ic("compass"), Ui.Ink, "Open " + next.Name, next.Blurb + (why != null ? "  " + why + "." : ""), Format.Money(s.NextHarbourCost), Ui.Green,
-                    why == null ? (Action)(() => { if (S.OpenNextHarbour()) { CloseScreen(); Sfx.Play("star"); Toast("Welcome to " + next.Name + "!"); GameRoot.Instance.Save(); } }) : null);
-            }
+            y = Heading(y, "Sailing on leaves this water behind for good. Gems, renown, crew, the species book, trophies and what the chart room taught you go with you.");
             EndList(-y);
         }
 
-        void AskRenovate()
+        void AskSailOn()
         {
-            var s = S; var h = H; int gain = s.RenownWaiting;
-            Confirm("RENOVATE?", s.Def.Name + " starts again from one jetty and a rowboat: its levels, docks, lines and cash go.\n\nFrom then on it earns x" + Format.Money(Math.Pow(2, h.renovations + 1)) + " for good" + (gain > 0 ? ", and you gain " + gain + " renown (+" + gain * 2 + "% income everywhere)" : "") + ". Gems, the book and your other harbours are kept.",
-                "RENOVATE", Ui.Gold, () => { if (S.Renovate()) { Sfx.Play("star"); GameRoot.Instance.Save(); if (string.IsNullOrEmpty(S.FocusOf(H))) { Toast("Renovated! Now pick what " + S.Def.Name + " specialises in."); ShowHarbours(); } else { CloseScreen(); Toast("Renovated! Everything here now earns double."); } } });
+            var s = S; var next = s.NextHarbour; if (next == null) return; int gain = s.RenownWaiting;
+            Confirm("SAIL ON?", s.Def.Name + " stays behind for good: its docks, boats and cash stop earning.\n\n"
+                + next.Name + " starts from one jetty, worth far more. +" + gain + " renown (+" + Mathf.RoundToInt(gain * (float)Sim.RenownEach * 100) + "% income). Gems, crew, the book and research come with you.",
+                "SAIL ON", Ui.Green, () =>
+                {
+                    if (!S.OpenNextHarbour()) return;
+                    CloseScreen(); Sfx.Play("star"); Haptics.Success(); GameRoot.Instance.Save();
+                    Toast("Welcome to " + next.Name + "!  +" + S.LastSailRenown + " renown.  Pick what it specialises in from the harbour's name.");
+                });
         }
 
         public static Sprite SpeciesPicture(SpeciesDef sp) { return Resources.Load<Sprite>("UI/Species/" + sp.Id.Replace('.', '_')); }

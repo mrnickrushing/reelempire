@@ -37,7 +37,9 @@ namespace ReelEmpire.Core
         };
 
         public const double ChestEvery = 4 * 3600;
-        public const int ChestGems = 40, ChestPity = 10, CrewMaxLevel = 10;
+        /// <summary>The 10th chest without an Epic or better holds one; the 40th without a Legendary holds Captain Brannock, the only
+        /// fishing card above Rare, so how fast a fleet fishes is not left to a 1-in-100 roll.</summary>
+        public const int ChestGems = 40, ChestPity = 10, LegendPity = 40, CrewMaxLevel = 10;
         /// <summary>Out of 100: Common, Rare, Epic, Legendary. Shown on the chest.</summary>
         public static readonly int[] ChestOdds = { 70, 22, 7, 1 };
         static readonly Rarity[] ChestRarities = { Rarity.Common, Rarity.Rare, Rarity.Epic, Rarity.Legendary };
@@ -80,11 +82,13 @@ namespace ReelEmpire.Core
         {
             if (withGems) { if (State.gems < ChestGems) return null; State.gems -= ChestGems; }
             else { if (!ChestFree) return null; State.chestAt = RealNow() + ChestEvery; }
-            State.chestsOpened++; State.chestsSinceEpic++;
+            State.chestsOpened++; State.chestsSinceEpic++; State.chestsSinceLegend++;
             int roll = (int)(Roll() * 100), r = 0, acc = 0;
             for (; r < ChestOdds.Length - 1; r++) { acc += ChestOdds[r]; if (roll < acc) break; }
             if (State.chestsSinceEpic >= ChestPity && r < 2) r = 2;       // the sure Epic
+            if (State.chestsSinceLegend >= LegendPity) r = 3;              // the sure Legendary
             if (r >= 2) State.chestsSinceEpic = 0;
+            if (r >= 3) State.chestsSinceLegend = 0;
             var pool = Array.FindAll(Crew, c => c.Rarity == ChestRarities[r]);
             var card = pool[(int)(Roll() * pool.Length)];
             GiveCard(card);

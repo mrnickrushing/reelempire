@@ -30,7 +30,7 @@ namespace ReelEmpire.Core
     {
         public string id;
         public double cash;
-        public double earned;           // since the last renovation
+        public double earned;           // in this water
         public List<BerthState> berths = new List<BerthState>();
         public int dock = 1, hall = 1, market = 1;
         public bool dockSkipper, marketSkipper;
@@ -84,7 +84,7 @@ namespace ReelEmpire.Core
         public List<CrewState> crew = new List<CrewState>();
         public List<string> duty = new List<string> { "", "", "", "" };     // who stands at each stage (Stage order)
         public double chestAt;          // real time the free crew chest is ready
-        public int chestsOpened, chestsSinceEpic;
+        public int chestsOpened, chestsSinceEpic, chestsSinceLegend;
         public List<string> trophies = new List<string>();
         public List<TrophyNote> trophyNotes = new List<TrophyNote>();     // when each was mounted, and how heavy
         public string hallStar = "";    // the fish in the trophy hall's glass case ("": the best)
@@ -141,6 +141,7 @@ namespace ReelEmpire.Core
         {
             if (harbours == null) harbours = new List<HarbourState>();
             if (harbours.Count == 0) harbours.Add(NewHarbour(0));
+            at = harbours.Count - 1;        // only the newest water runs (an older save may have sailed back)
             if (species == null) species = new List<SpeciesEntry>();
             if (owned == null) owned = new List<string>();
             if (transactions == null) transactions = new List<string>();

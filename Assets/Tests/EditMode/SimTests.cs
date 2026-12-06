@@ -226,49 +226,66 @@ namespace ReelEmpire.Tests
         }
 
         [Test]
-        public void RenovatingStartsTheHarbourAgainAtDoubleIncomeAndPaysRenown()
+        public void SailingOnLeavesTheWaterBehindAndPaysRenown()
         {
             var s = TestGame.New();
-            Assert.That(s.Renovate(), Is.False);
-            s = Rich(); s.State.lifetime = 1e12;
-            double m = s.IncomeMult(s.H);
-            Assert.That(s.RenovationBlocked(s.H), Is.Null);
-            Assert.That(s.Renovate(), Is.True);
-            Assert.That(s.H.berths.Count, Is.EqualTo(1));
-            Assert.That(s.H.renovations, Is.EqualTo(1));
-            Assert.That(s.State.renown, Is.EqualTo(100), "10 x the cube root of 1,000 billion");
-            Assert.That(s.IncomeMult(s.H), Is.EqualTo(m * 2 * (1 + 100 * Sim.RenownEach)).Within(1e-6));
-            Assert.That(s.RenownWaiting, Is.EqualTo(0), "paid once");
-        }
-
-        [Test]
-        public void TheNextWaterOpensAfterARenovationAndHasItsOwnCash()
-        {
-            var s = Rich();
-            Assert.That(s.OpenNextHarbour(), Is.False, "not before a renovation");
-            s.Renovate();
-            s.H.cash = s.NextHarbourCost;
+            Assert.That(s.OpenNextHarbour(), Is.False, "one dock and ten coins");
+            s = Rich();
+            s.H.cash = s.SailCost(s.H) - 1;
+            Assert.That(s.NextHarbourBlocked, Does.StartWith("Needs"));
+            s.H.cash = s.SailCost(s.H);
+            Assert.That(s.SailCost(s.H), Is.EqualTo(Sim.SailCosts[0]));
+            Assert.That(s.RenownWaiting, Is.EqualTo(Sim.SailRenown[0]));
+            Assert.That(s.NextHarbourBlocked, Is.Null);
             Assert.That(s.OpenNextHarbour(), Is.True);
             Assert.That(s.State.harbours.Count, Is.EqualTo(2));
+            Assert.That(s.State.at, Is.EqualTo(1));
             Assert.That(s.H.id, Is.EqualTo("river"));
+            Assert.That(s.H.berths.Count, Is.EqualTo(1));
             Assert.That(s.H.cash, Is.EqualTo(Content.StartCash * 400));
-            Assert.That(s.Travel(0), Is.True);
-            Assert.That(s.H.id, Is.EqualTo("lake"));
-            s.TapBerth(0); s.Tick(5);
-            Assert.That(Book.Get(s.State.species[0].id).Harbour, Is.EqualTo("lake"));
+            Assert.That(s.State.renown, Is.EqualTo(Sim.SailRenown[0]));
+            Assert.That(s.IncomeMult(s.H), Is.EqualTo((1 + Sim.SailRenown[0] * Sim.RenownEach) * s.TrophyMult * (1 + s.State.achieved.Count * Sim.AwardEach)).Within(1e-9));
+            Assert.That(s.RenownWaiting, Is.EqualTo(Sim.SailRenown[1]), "the River's own");
+            Assert.That(s.SailCost(s.H), Is.EqualTo(Sim.SailCosts[1] * 400), "each water asks more");
         }
 
         [Test]
-        public void TheTideBoostDoublesIncomeForAnHour()
+        public void AWaterLeftBehindEarnsNothingAndTheLastWaterHasNoNext()
+        {
+            var s = Rich(); s.H.cash = s.SailCost(s.H); s.OpenNextHarbour();
+            var lake = s.State.harbours[0];
+            lake.cash = 0;
+            s.TapBerth(0); s.Tick(60);
+            s.CollectAway(3600);
+            Assert.That(lake.cash, Is.EqualTo(0));
+            var saved = s.State; saved.at = 0;
+            saved.Repair();
+            Assert.That(saved.at, Is.EqualTo(1), "an older save that sailed back goes to its newest water");
+            while (s.State.harbours.Count < Content.Harbours.Length) { s.H.cash = 1e300; while (s.UnlockBerth()) { } s.OpenNextHarbour(); }
+            Assert.That(s.H.id, Is.EqualTo("arctic"));
+            Assert.That(s.NextHarbour, Is.Null);
+            Assert.That(s.NextHarbourBlocked, Is.EqualTo("This is the last water"));
+        }
+
+        [Test]
+        public void ASaveThatRenovatedKeepsItsBonus()
+        {
+            var s = TestGame.New(); s.H.renovations = 2;
+            Assert.That(s.IncomeMult(s.H), Is.EqualTo(4 * s.TrophyMult * (1 + s.State.achieved.Count * Sim.AwardEach)).Within(1e-9));
+        }
+
+        [Test]
+        public void TheTideBoostDoublesIncomeForFiveMinutes()
         {
             double t = 1_700_000_000;
             var s = TestGame.New(); s.RealNow = () => t;
             double m = s.IncomeMult(s.H);
             Assert.That(s.BoostByAd(), Is.True);
             Assert.That(s.IncomeMult(s.H), Is.EqualTo(m * 2));
+            Assert.That(s.BoostLeft, Is.EqualTo(5 * 60).Within(1), "five minutes an advert");
             Assert.That(s.BoostByAd(), Is.True); Assert.That(s.BoostByAd(), Is.True);
-            Assert.That(s.BoostLeft, Is.EqualTo(3 * 3600).Within(1));
-            t += 3 * 3600 + 1;
+            Assert.That(s.BoostLeft, Is.EqualTo(15 * 60).Within(1));
+            t += 15 * 60 + 1;
             Assert.That(s.Boosted, Is.False);
         }
     }
@@ -323,7 +340,7 @@ namespace ReelEmpire.Tests
             double cash = s.H.cash; int gems = s.State.gems;
             Assert.That(s.CollectVoyage(0), Is.GreaterThan(0));
             Assert.That(s.H.cash, Is.GreaterThan(cash));
-            Assert.That(s.State.gems, Is.EqualTo(gems + 3));
+            Assert.That(s.State.gems, Is.EqualTo(gems + Sim.Voyages[0].Gems));
             s.Grant("reelempire.fleet", "t");
             Assert.That(s.StartVoyage(0) && s.StartVoyage(2), Is.True, "two with the second boat");
         }
@@ -338,7 +355,7 @@ namespace ReelEmpire.Tests
             Assert.That(s.Logbook("watch1") && s.Logbook("tide") && s.Logbook("watch2"), Is.True);
             Assert.That(s.AwayCap, Is.EqualTo(cap + 2 * 3600));
             s.BoostByAd();
-            Assert.That(s.BoostLeft, Is.EqualTo(5400).Within(1));
+            Assert.That(s.BoostLeft, Is.EqualTo(Sim.BoostLasts * 1.5).Within(1), "Tide Tables: half as long again");
         }
     }
 
@@ -726,13 +743,13 @@ namespace ReelEmpire.Tests
         }
 
         [Test]
-        public void TimeWarpsOpenAfterTheFirstRenovationAndAreThreeADay()
+        public void TimeWarpsOpenInTheSecondWaterAndAreThreeADay()
         {
             var s = TestGame.New(); s.H.cash = 1e7;
             s.HireSkipper(Stage.Berth, 0); s.HireSkipper(Stage.Dock); s.HireSkipper(Stage.Market);
             s.State.gems = 10000;
-            Assert.That(s.BuyWarp(0), Is.False, "a first harbour can't be bought with gems");
-            Assert.That(s.WarpBlocked(Sim.Warps[0]), Does.Contain("renovation"));
+            Assert.That(s.BuyWarp(0), Is.False, "a first water can't be bought with gems");
+            Assert.That(s.WarpBlocked(Sim.Warps[0]), Does.Contain("Alder River"));
             s.State.renovations = 1;
             for (int i = 0; i < Sim.WarpsPerDay; i++) Assert.That(s.BuyWarp(0), Is.True);
             Assert.That(s.BuyWarp(0), Is.False, "the day's warps are used");
@@ -1035,7 +1052,7 @@ namespace ReelEmpire.Tests
             var rnd = new System.Random(42);
             for (int step = 0; step < 3 * 3600 / 2; step++)
             {
-                now += 2; s.Tick(2); s.TickOthers(2);
+                now += 2; s.Tick(2);
                 var h = s.H;
                 s.TapBerth(rnd.Next(h.berths.Count)); s.TapDock(); s.TapMarket();
                 switch (rnd.Next(14))
@@ -1051,8 +1068,8 @@ namespace ReelEmpire.Tests
                     case 8: s.LandByHand(s.HandBite(rnd.NextDouble())); break;
                     case 9: s.OpenChest(); s.OpenChest(true); break;
                     case 10: s.BuyGoods(rnd.Next(Content.Goods.Length)); s.SetGoods(rnd.Next(Content.Goods.Length)); break;
-                    case 11: if (s.Renovate()) { } else if (s.OpenNextHarbour()) { } break;
-                    case 12: s.Travel(rnd.Next(s.State.harbours.Count)); break;
+                    case 11: s.OpenNextHarbour(); break;
+                    case 12: s.ClaimGift(); s.BoostByAd(); break;
                     case 13: s.ClaimGoal(); s.ClaimBonus(); break;
                 }
                 if (step % 200 == 0) h.cash += s.FullRate(h) * 600 + 1e3 * s.DefOf(h).Scale;      // a welcome-back now and then

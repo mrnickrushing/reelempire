@@ -83,9 +83,9 @@ namespace ReelEmpire.Core
 
         public static readonly VoyageDef[] Voyages =
         {
-            new VoyageDef { Name = "Along the Shore", Blurb = "Half an hour out and back", Seconds = 30 * 60, CashHours = 0.4, Gems = 3 },
-            new VoyageDef { Name = "Past the Point", Blurb = "Two hours to the far banks", Seconds = 2 * 3600, CashHours = 1.5, Gems = 8 },
-            new VoyageDef { Name = "The Long Haul", Blurb = "Eight hours: a full hold", Seconds = 8 * 3600, CashHours = 5, Gems = 25 },
+            new VoyageDef { Name = "Along the Shore", Blurb = "Half an hour out and back", Seconds = 30 * 60, CashHours = 0.3, Gems = 2 },
+            new VoyageDef { Name = "Past the Point", Blurb = "Two hours to the far banks", Seconds = 2 * 3600, CashHours = 1, Gems = 3 },
+            new VoyageDef { Name = "The Long Haul", Blurb = "Eight hours: a full hold", Seconds = 8 * 3600, CashHours = 3, Gems = 6 },
         };
 
         public int VoyageSlots { get { return 1 + (Owns("reelempire.fleet") ? 1 : 0); } }
@@ -122,7 +122,7 @@ namespace ReelEmpire.Core
         public static readonly LogbookDef[] LogbookPages =
         {
             new LogbookDef { Id = "watch1", Renown = 25, Name = "Night Watch", Blurb = "The harbour earns for 1 more hour while you're away" },
-            new LogbookDef { Id = "tide", Renown = 60, Name = "Tide Tables", Blurb = "A Tide Boost lasts 90 minutes" },
+            new LogbookDef { Id = "tide", Renown = 60, Name = "Tide Tables", Blurb = "A Tide Boost lasts half as long again" },
             new LogbookDef { Id = "lookout", Renown = 100, Name = "The Lookout", Blurb = "Crates drift into the harbour twice as often" },
             new LogbookDef { Id = "watch2", Renown = 150, Name = "Second Watch", Blurb = "1 more hour of away earnings" },
             new LogbookDef { Id = "charts", Renown = 300, Name = "Better Charts", Blurb = "Voyages take a fifth less time" },

@@ -29,7 +29,7 @@ namespace ReelEmpire.Core
 
         public bool BaitUnlocked(HarbourState h, int berth, int bait) { return bait >= 0 && bait < Baits.Length && h.berths[berth].level >= BaitLevel(Baits[bait]); }
 
-        /// <summary>The bait a dock is using (worms if the one chosen is no longer unlocked, as after a renovation).</summary>
+        /// <summary>The bait a dock is using (worms if the one chosen is no longer unlocked).</summary>
         public BaitDef BaitOf(HarbourState h, int berth)
         {
             int b = h.berths[berth].bait;

@@ -53,7 +53,7 @@ namespace ReelEmpire.Game
             _targetPic.sprite = SpeciesPicture(sp);
             _targetName.text = sp.Name + (p.BitingNow ? "  <color=#1E9E4A><size=18>BITING</size></color>" : "");
             _targetNext.text = p.Next;
-            _targetDo.gameObject.SetActive(p.CanApply || p.Open && !p.Here);
+            _targetDo.gameObject.SetActive(p.CanApply);
             _targetNext.rectTransform.sizeDelta = new Vector2(_targetDo.gameObject.activeSelf ? 190 : 290, 58);
         }
 
@@ -62,7 +62,6 @@ namespace ReelEmpire.Game
             var s = S; var sp = s.Pinned; if (sp == null) return;
             var p = s.Plan(sp);
             if (p.CanApply && s.ApplyPlan(p)) { Sfx.Play("confirm", 0.7f); Toast(p.Bait + " is on at " + Content.Berths[p.Berth].Name); Telemetry.Log("Target.applied", ("Target.species", sp.Id)); GameRoot.Instance.Save(); _targetIn = 0; return; }
-            if (p.Open && !p.Here) { int i = s.State.harbours.FindIndex(x => x.id == sp.Harbour); if (s.Travel(i)) { Toast("Welcome to " + p.Where); GameRoot.Instance.Save(); } _targetIn = 0; }
         }
 
         /// <summary>A species from the book: its picture, what is known about it, a plan to catch it and PIN.</summary>

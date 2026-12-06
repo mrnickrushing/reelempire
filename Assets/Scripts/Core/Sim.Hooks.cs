@@ -74,20 +74,22 @@ namespace ReelEmpire.Core
         /// <summary>Seconds of play until the next crate (half as long with the Lookout's page of the logbook).</summary>
         double NextBonusIn() { return (BonusEveryMin + Roll() * (BonusEveryMax - BonusEveryMin)) * (Logbook("lookout") ? 0.5 : 1); }
 
-        /// <summary>Takes the crate: mostly a few minutes of the harbour's earnings, sometimes gems.</summary>
+        /// <summary>Takes the crate: mostly a minute or so of the harbour's earnings, now and then a few gems. (It was three to
+        /// eight minutes, every three minutes of play: two and a half times the income while playing, and the first water
+        /// was done in a quarter of an hour.)</summary>
         public BonusPrize? ClaimBonus()
         {
             if (!BonusAfloat) return null;
             State.bonusLeft = 0; State.bonusIn = NextBonusIn(); State.bonusTaken++;
             double r = Roll();
             var p = new BonusPrize();
-            if (r < 0.75)
+            if (r < 0.9)
             {
                 p.Kind = BonusKind.Cash;
-                p.Cash = Math.Max(RewardRate(H) / (Boosted ? BoostMult : 1) * (180 + Roll() * 300), 20 * Def.Scale);
+                p.Cash = Math.Max(RewardRate(H) / (Boosted ? BoostMult : 1) * (30 + Roll() * 60), 20 * Def.Scale);
                 Pay(H, p.Cash);
             }
-            else { p.Kind = BonusKind.Gems; p.Gems = 2 + (int)(Roll() * 4); State.gems += p.Gems; }
+            else { p.Kind = BonusKind.Gems; p.Gems = 1 + (int)(Roll() * 3); State.gems += p.Gems; }
             Touch();
             return p;
         }
@@ -123,8 +125,8 @@ namespace ReelEmpire.Core
         /// <summary>
         /// The game opens up as the harbour grows, so a new player meets one thing at a time: the book with the first
         /// catch, TODAY (the gift, tasks) once a skipper is aboard, the crew at the third berth, voyages at the fourth,
-        /// the derby at the fifth, the season at the sixth, renovation and other waters when all eight are open.
-        /// Anything already used stays open (an older save, or a harbour that was renovated).
+        /// the derby at the fifth, the season at the sixth, the next water at the seventh.
+        /// Anything already used stays open (an older save, or a player in a later water).
         /// </summary>
         public bool Unlocked(string feature)
         {
@@ -159,12 +161,12 @@ namespace ReelEmpire.Core
                 case "book": return "NEW: the Species Book. Every fish you land goes in.";
                 case "awards": return "NEW: Awards. Each one pays gems and +1% income for good.";
                 case "today": return "NEW: Today. A gift every day, and three tasks.";
-                case "boost": return "NEW: the Tide Boost. Double income for an hour, for a short advert.";
+                case "boost": return "NEW: the Tide Boost. Double income for five minutes, for a short advert.";
                 case "crew": return "NEW: the Crew. Open your free chest, then use their skills!";
                 case "voyages": return "NEW: Voyages. Send a spare boat out from TODAY.";
                 case "derby": return "NEW: the Weekend Derby. See TODAY.";
                 case "season": return "NEW: the Season. Thirty tiers of rewards, in TODAY.";
-                case "harbours": return "NEW: Renovation and new waters. Tap the harbour's name.";
+                case "harbours": return "NEW: New waters. Tap the harbour's name to see the next.";
                 case "angling": return "NEW: Fish by hand! Tap FISH for bigger, rarer catches.";
                 case "works": return "NEW: Works. Build on the plots round the harbour.";
                 case "research": return "NEW: Research. Spend your notes at the chart room.";

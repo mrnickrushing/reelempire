@@ -64,26 +64,27 @@ Throughput of the chain is the minimum of its stages; the HUD's chain bar shows 
 
 ## Systems
 
-1. **Harbours.** Six waters, each its own 3D scene, species and cash: Stillwater Lake, Alder River, Gull Coast,
-   Lantern Reef, The Deep, Frostmere (Arctic). Only the harbour on screen runs in real time; the others earn at their
-   idle rate. Gems, crew, renown and trophies are global. Unlocking the next harbour costs cash plus stars earned from
-   the current one's milestone list.
-2. **Renovation** (per harbour, up to 5 times): resets that harbour's levels and cash for a permanent x2 / x4 / x8 /
-   x16 / x32 income multiplier there. The panel shows exactly what is kept and gained.
-3. **Renown** (global): `floor(10 x cbrt(lifetime cash / 1e9))` (was 40 x sqrt: x100 income after the first renovation), paid as the difference at each renovation; every
-   point is +2% income everywhere. Spent in the **Skipper's Logbook** (research): offline hours, boost length, ability
-   cooldowns, cheaper berths, voyage speed.
+1. **Waters.** Six in a row, each its own 3D scene, species and money: Stillwater Lake, Alder River, Gull Coast,
+   Lantern Reef, The Deep, Frostmere (Arctic). Each water's prices and catches are its `Scale` times the Lake's.
+   Gems, crew, renown, research, the book and trophies are global.
+2. **Sailing on** (in place of rebirths since December 2026): with all eight docks open and the water's sail-on cost
+   in cash (`Sim.SailCosts` x its scale), the fleet sails on to the next water. The water left behind stays behind:
+   it stops earning and there is no going back. The next starts from one jetty. Older saves that renovated keep the
+   x2s they earned.
+3. **Renown** (global): a set amount for each water sailed on from (30, 120, 400, 1,200, 3,250: +2% income a point,
+   x101 by Frostmere). It opens the **Skipper's Logbook** page by page (nothing is spent): away hours, boost length,
+   crates, voyage speed, cheaper docks and levels.
 4. **Skippers and crew.** A skipper per stage is hired for cash and runs it without taps (the first is free). Crew
    cards (Common, Rare, Epic, Legendary) are assigned to a stage: a passive bonus and an active ability (1-5 minutes,
    10-60 minute cooldown). Cards come from the free chest (every 4 hours), voyages, quests, the pass and events;
-   copies level them; a sure Epic by the tenth chest; odds printed on the chest.
+   copies level them; a sure Epic by the tenth chest and Captain Brannock (the Legendary) by the fortieth; odds printed on the chest.
 5. **Species book.** 16 species per harbour in five rarities. Some only bite at night, in rain, in a storm or in one
    season. First catch pays gems; a finished page is +10% in that harbour. Each species keeps its record weight.
 6. **Trophy hall.** Record fish are mounted; each mounted trophy gives a small permanent bonus.
 7. **Conditions.** Real day and night, weather rolled every 3 hours from the date (the same for everyone, no server),
    four-week seasons. Each adds bite chances or a small bonus.
-8. **Tide Boost.** x2 income for an hour for a watched advert (or from the paid season track), stacking to 8 hours. Rare x5 /
-   x10 boosts from chests and events multiply with it.
+8. **Tide Boost.** x2 income for five minutes of play for a watched advert (half an hour from the paid season track),
+   stacking to 30 minutes. It was an hour, stacking to 8: too much for one advert (the user, December 2026).
 9. **Voyages.** Send a spare boat for 30 minutes, 2 hours or 8 hours: cash, gems, cards, boosts. Starting the first
    one is when the game asks to send notifications.
 10. **Quests.** A guide chain that teaches the next thing, three daily tasks, a 7-day gift calendar.
@@ -93,7 +94,7 @@ Throughput of the chain is the minimum of its stages; the HUD's chain bar shows 
 13. **Away earnings.** 2 hours to start; the Logbook adds up to 6; Night Crew adds 4. The welcome-back card shows the
     breakdown: COLLECT, DOUBLE (free once a day, then gems).
 14. **Game Center.** Leaderboards: lifetime earnings, renown, species caught, heaviest fish, derby score. An
-    achievement for every harbour, renovation, book page and the big milestones.
+    achievement for every water, book page and the big milestones.
 15. **Accounts.** Sign in with Apple (names the harbour master, ties purchases to the account), the save in the
     player's iCloud, account deletion, restore purchases. No server of our own beyond anonymous play statistics.
 16. **Rating prompt.** Once, at a happy moment, as in every Rushing Technologies game.
@@ -110,7 +111,7 @@ Added after the first TestFlight build, when the game was "upgrade and wait" and
   rests. It pays at the stage that is holding the harbour up; the Epic and Legendary ones always pay. Never counted
   in away earnings or time warps.
 - **Works** (`Sim.Works`): five plots round the harbour, three levels each, in that harbour's cash: Net Loft, Boat
-  Shed, Ice House, Auction Stand, Lighthouse Lamp. Cleared by a renovation.
+  Shed, Ice House, Auction Stand, Lighthouse Lamp. They stay behind when the fleet sails on.
 - **Research** (`Sim.Works`): notes from filled orders and new species buy twelve lasting improvements in three
   branches at the chart room. Never lost.
 - **Fishing by hand** (`Sim.Angling`, `Fight`): cast for the gold water, strike on the bite, hold to reel and ease
@@ -131,8 +132,7 @@ Added after the first TestFlight build, when the game was "upgrade and wait" and
 | reelempire.fleet | Non-consumable | $4.99 | Second voyage slot, for good |
 | reelempire.season | Non-renewing | $7.99 | The premium track of the current season |
 
-Gems are also earned by playing and are spent on time warps (1 h / 4 h / 24 h of income for 40 / 120 / 500 gems; they open after the first
-renovation, three a day, at the pace without the Tide Boost), crew chests, finishing a
+Gems are also earned by playing and are spent on time warps (1 h / 4 h / 24 h of income for 40 / 120 / 500 gems; they open at Alder River, three a day, at the pace without the Tide Boost), crew chests, finishing a
 voyage, an extra DOUBLE. Not in 1.0: a subscription, a piggy bank, event passes.
 
 ## Reminders (local notifications, at most four planned, never two within ten minutes)
@@ -147,8 +147,17 @@ becomes the bottleneck and the guide shows it, Clean line and berth 3 with the f
 and the first scripted rare fish (8-15), Fillet and product choice, berths 4-5, first voyage and the notification ask
 (15-30), first crew card and ability, berth 6, the away cap explained (30-60).
 
-First week: first renovation after 2-3 hours of play (day 1), first derby and the Smokehouse (day 2), Alder River and
-the Logbook (day 3), trophy hall (day 6-7), Cannery and harbours 3-4 (days 8-18).
+The voyage (a keen player, `Tools/BalanceSim`): the Lake is left on day 1-2 after about an hour and a half of play,
+Alder River on day 3, Gull Coast on day 7, Lantern Reef on day 13, Frostmere is reached on day 24. Each water takes
+longer than the last. A casual player (three short sessions) gets there in 19-29 days, one who never watches an advert
+in 25-35. Where the money comes from: about three quarters from time away, a tenth from play, the rest from voyages,
+warps, crates and the gift.
+
+The economy audit of December 2026 (before it, a keen player finished the Lake in 16 minutes): drifting crates pay
+30-90 seconds of income (were 3-8 minutes, two and a half times the income while playing), orders pay half the time
+they take (were 1.2-2x, +50% income), voyages 0.3/1/3 hours of income and 2/3/6 gems (were 0.4/1.5/5 and 3/8/25),
+renown is a set amount per water, the Tide Boost is five minutes, and a Legendary is sure by the fortieth chest (crew
+luck had made the finish anywhere from day 14 to day 29).
 
 ## Keeping players (from `docs/RETENTION.md`)
 
@@ -159,15 +168,15 @@ What the research says a game of this kind needs, and where it is here:
 - **Always a next goal, with a bar**: the guide never runs out (`Sim.Generated`), the next berth's sign shows how
   far the cash has come, every level sign turns green when it can be bought.
 - **One new thing at a time**: the book, awards, TODAY, the Tide Boost, the crew, voyages, the derby, the season and
-  renovation each appear when the harbour has grown into them (`Sim.Unlocked`), with a word of news.
+  sailing on each appear when the harbour has grown into them (`Sim.Unlocked`), with a word of news.
 - **Coming back pays, staying away costs nothing**: away earnings to a stated cap (3 hours, 8 by fifty stars, more
   with the logbook and Night Crew), a welcome-back card that says what the money buys, a free DOUBLE every day, a
   welcome for someone away three days or more, a gift that never resets for a missed day.
-- **Timers of every length**: a drifting crate every two to four minutes of play (`ClaimBonus`), the Tide Boost and
-  crew chest every four hours, voyages of 30 minutes to 8 hours, the day's gift and tasks, the weekend derby, the
+- **Timers of every length**: a drifting crate every two to four minutes of play (`ClaimBonus`), the crew
+  chest every four hours, voyages of 30 minutes to 8 hours, the day's gift and tasks, the weekend derby, the
   four-week season.
 - **Things to finish**: the species book (a finished page is +10% in that water), trophies, awards (+1% each),
-  the crew, six waters and their renovations.
+  the crew, the six waters.
 - **Feel**: coins fly to the counter, the counter rolls and jumps, haptics, a rising sound on a held UPGRADE, a card
   for a rare catch.
 - **Reminders**: only about things that have happened in the harbour, at most two, none at night, asked for after the
@@ -197,14 +206,14 @@ As Crosswind: `Assets/Scripts/Core` has no Unity dependency (the save, the rules
 
 1. Core: chain, costs, skippers, away earnings, save; pacing test.
 2. The harbour on screen: world, boats, haulers, trucks, HUD, upgrade sheet, loading screen.
-3. Depth: renovation, renown and logbook, crew cards and chests, species book, boosts, voyages, quests and dailies.
+3. Depth: sailing on, renown and logbook, crew cards and chests, species book, boosts, voyages, quests and dailies.
 4. Platform: store, Sign in with Apple, iCloud, reminders, Game Center, rating prompt, settings.
 5. More harbours, derbies, season pass, trophy hall, conditions.
 6. Art pass with the free models, sound, tutorial, App Store listing.
 
 ## Lessons
 
-The bigger parts of the game (crew, fishing by hand, works, bait, orders, research, voyages, renovation) are each
+The bigger parts of the game (crew, fishing by hand, works, bait, orders, research, voyages, new waters) are each
 introduced once by a card from Marta when they open (`Hud.Tutorial.cs`, `Lessons`), with a button that goes straight
 there. More → Settings → How it works lists them all again, and says what opens the ones still locked. Smaller
 things keep a one-line banner.
@@ -217,7 +226,7 @@ tags so a phone is not covered in labels. The camera frames the same width of ha
 
 Rewarded only, never shown unasked (`Core/Sim.Ads.cs`, `Game/Platform/Ads.cs`, Google AdMob through
 `com.google.ads.mobile`, a Swift package in the Xcode project). Two places: after the free DOUBLE of the day is used,
-the welcome-back card's DOUBLE IT button needs an advert (no advert ready: no button); and the Tide Boost is an hour of
+the welcome-back card's DOUBLE IT button needs an advert (no advert ready: no button); and the Tide Boost is five minutes of
 double income for an advert. Nothing doubles for free beyond the one daily DOUBLE (2026-11-15, the user's rule). Six a day (`AdsPerDay`), requests non-personalised (`npa`), the SDK
 starts only once Marta's tutorial is over. The App ID is in
 `Assets/GoogleMobileAds/Resources/GoogleMobileAdsSettings.asset`; debug and TestFlight builds use Google's public test

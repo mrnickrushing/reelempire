@@ -108,7 +108,7 @@ namespace ReelEmpire.Core
             }
             if (n % 10 == 0) return new SeasonReward { Gems = 150, Text = "150 gems" };
             if (n % 5 == 0) return new SeasonReward { Chest = true, Gems = 30, Text = "A crew chest and 30 gems" };
-            if (n % 3 == 0) return new SeasonReward { BoostHours = 2, Text = "Two hours of Tide Boost" };
+            if (n % 3 == 0) return new SeasonReward { BoostHours = 0.5, Text = "Half an hour of Tide Boost" };
             if (n % 2 == 0) return new SeasonReward { WarpHours = 2, Text = "Two hours' earnings" };
             return new SeasonReward { Gems = 20, Text = "20 gems" };
         }
