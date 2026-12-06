@@ -98,9 +98,24 @@ platform code, tools and conventions are the same.
   Classic, Variety, Hand-Line, Big Ones; rivals and goals scale by `ScaleOf`; the "other skippers are part of the game"
   line stays). From the second water on a harbour specialises (`SetFocus`: collecting, processing, voyages, transport; a change
   waits a day; `FocusFx`). Telemetry: Preset.saved/used, Crew.recruited, Focus.chosen, Customer.closer.
+- Christmas (`Core/Sim.Christmas.cs`, `UI/Hud.Christmas.cs`, `World/ChristmasWorld.cs`), 1-26 December by the
+  player's own date (`LocalDate`; `InSeason`). `ChristmasSeason` drives the look for everyone: snow on whatever faces
+  the sky (`_SnowCover` in `VertexLit.shader`, set by `GameRoot`), a snowy `Theme` (`Theme.Christmas`; the Arctic is left
+  as it is), flakes always falling (`WeatherFx`, soft dot texture), the quay tree with baubles, star and presents and a
+  string of bulbs along the lamp line (`Lit` cores glow at night), the carols by day (`music.py christmas`, `Sfx.Christmas`),
+  and the loading screen (green ribbon, days left, snow, Christmas tips by the phone's date). `ChristmasActive` (season +
+  Marta's lessons done) drives the play: the XMAS button above FISH (`Unlocked("christmas")`, dot while today's door
+  waits), the advent calendar (`Advent`, 25 doors: today's free, a missed one 10 gems until the 26th, `State.xmasDoors`
+  reset by `RollChristmas` each year; gems, wrenches, tokens, chests through `GiveChest`, earnings), five festive fish on
+  the `xmas` page of the book (`FestiveBite`: 20% of hand casts, any rarity; 1.5% of boat catches, common to rare only;
+  pictures from `fish.py species xmas`; they can be mounted as trophies), the Christmas Derby (`DerbyFormat.Christmas`:
+  every derby starting in the season, festive fish x10 points), the Christmas Catch collection (100 gems + the snowman,
+  shown only in December unless started) and the welcome card once a day (`ChristmasWelcomeDue`). Nothing is for sale.
+  Telemetry: Christmas.welcome, Christmas.door. Tests: `ChristmasTests.cs`.
 - **Balance simulator**: `Tools/BalanceSim` plays the Core rules as a keen free player (five sessions a day, every free
   reward, six adverts, warps) and prints the day each water is reached and where money and gems came from:
-  `~/.dotnet8/dotnet run -c Release --project Tools/BalanceSim -- 30 [seed=N] [casual] [noads nowarps] [ledger]`.
+  `~/.dotnet8/dotnet run -c Release --project Tools/BalanceSim -- 30 [seed=N] [casual] [noads nowarps] [ledger] [noxmas]`
+  (it starts on 15 November, so day 17 is 1 December and the bot opens the advent doors; `noxmas` starts in March).
   Targets (Dec 2026): Lake left on day 1-2 after about 1.5 h of play, River day 3, Coast day 7, Reef day 13,
   Frostmere day 24 for a keen player (19-29 casual, 25-35 without adverts; the Captain's Ledger halves it). Rerun it
   after changing any reward; the bot is very engaged, so compare runs rather than reading them as typical.

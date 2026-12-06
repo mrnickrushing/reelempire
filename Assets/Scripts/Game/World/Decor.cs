@@ -82,6 +82,7 @@ namespace ReelEmpire.Game
                     case "flags":
                         for (int b = 0; b < berths; b++) Models.Kit("flag", parent, new Vector3(-14.2f, y, Layout.BerthZ(b) + 1.1f), 0, 3.6f);
                         break;
+                    case "snowman": ChristmasWorld.Snowman(parent); break;
                     case "barrels":
                         for (int i = 0; i < 5; i++) Models.Kit("barrel", parent, new Vector3(12.5f + (i % 3) * 1.1f, y + (i >= 3 ? 1.05f : 0), -11 + (i >= 3 ? 0.55f : 0)), i * 37, 1.1f);
                         break;

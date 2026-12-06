@@ -16,6 +16,7 @@ namespace ReelEmpire.Core
     public sealed class CollectionDef
     {
         public string Id, Name, Blurb, Decor, DecorName;
+        public bool Christmas;      // shown only in the season, or once one of its fish is caught
         public int Gems, Need;
         public Func<Sim, int> Have;
     }
@@ -129,9 +130,13 @@ namespace ReelEmpire.Core
                 Have = s => Got(s, x => x.Rarity >= Rarity.Rare) },
             new CollectionDef { Id = "river_commons", Name = "River Run", Blurb = "Every common fish of Alder River", Need = 7, Gems = 60, Decor = "barrels", DecorName = "A stack of salted-fish barrels",
                 Have = s => Got(s, x => x.Harbour == "river" && x.Rarity == Rarity.Common) },
+            new CollectionDef { Id = "christmas", Name = "Christmas Catch", Blurb = "All five festive fish, 1 to 26 December", Need = 5, Gems = 100, Decor = "snowman", DecorName = "A snowman on the quay every Christmas", Christmas = true,
+                Have = s => Got(s, x => x.Harbour == Festive) },
         };
 
         public bool CollectionDone(CollectionDef c) { return c.Have(this) >= c.Need; }
+        /// <summary>Whether the collection is on the list: the Christmas one only in the season or once it has been started.</summary>
+        public bool CollectionShown(CollectionDef c) { return !c.Christmas || ChristmasSeason || c.Have(this) > 0; }
         public bool CollectionClaimed(string id) { return State.collections.Contains(id); }
         public int CollectionsWaiting { get { int n = 0; foreach (var c in Collections) if (CollectionDone(c) && !CollectionClaimed(c.Id)) n++; return n; } }
 
@@ -150,7 +155,7 @@ namespace ReelEmpire.Core
             get
             {
                 var d = new List<string>();
-                foreach (var c in Collections) if (CollectionClaimed(c.Id)) d.Add(c.Decor);
+                foreach (var c in Collections) if (CollectionClaimed(c.Id) && (!c.Christmas || ChristmasSeason)) d.Add(c.Decor);
                 foreach (var t in Town) if (State.ordersDone >= t.Orders) d.Add(t.Id);
                 return d;
             }
@@ -178,7 +183,8 @@ namespace ReelEmpire.Core
             var e = Entry(sp.Id); if (e == null) return "";
             float heaviest = 0; foreach (var x in State.species) if (x.best > heaviest) heaviest = x.best;
             if (e.best >= heaviest - 1e-4f) return "The heaviest fish in your whole book.";
-            int rank = 1; foreach (var x in Book.In(sp.Harbour)) { var xe = Entry(x.Id); if (xe != null && xe.best > e.best) rank++; }
+            int rank = 1; if (!IsFestive(sp)) foreach (var x in Book.In(sp.Harbour)) { var xe = Entry(x.Id); if (xe != null && xe.best > e.best) rank++; }
+            if (IsFestive(sp)) return rank == 1 ? "The heaviest of its kind you've landed this Christmas." : "";
             string place = Content.Harbour(sp.Harbour).Name;
             return rank == 1 ? "The heaviest fish you've landed at " + place + "."
                 : "The " + Ordinal(rank) + " heaviest fish you've landed at " + place + ".";

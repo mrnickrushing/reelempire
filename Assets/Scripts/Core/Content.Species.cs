@@ -2,7 +2,8 @@ using System.Collections.Generic;
 
 namespace ReelEmpire.Core
 {
-    /// <summary>The species book: sixteen fish for each water (7 common, 4 uncommon, 3 rare, 1 epic, 1 legendary).</summary>
+    /// <summary>The species book: sixteen fish for each water (7 common, 4 uncommon, 3 rare, 1 epic, 1 legendary), and the
+    /// five festive fish of Christmas ("xmas", not a water).</summary>
     public static partial class Book
     {
         public static readonly List<SpeciesDef> Species = new List<SpeciesDef>();
@@ -55,6 +56,11 @@ namespace ReelEmpire.Core
             Add("arctic", U, "Greenland Halibut", 2f, 40f); Add("arctic", U, "King Crab", 2f, 10f, Bite.Winter); Add("arctic", U, "Wolffish", 2f, 20f, Bite.Night); Add("arctic", U, "Arctic Skate", 1f, 12f, Bite.Rain);
             Add("arctic", R, "Sablefish", 2f, 25f); Add("arctic", R, "Giant Pacific Octopus", 10f, 70f, Bite.Night); Add("arctic", R, "Toothfish", 10f, 100f, Bite.Storm);
             Add("arctic", E, "Greenland Shark", 200f, 1000f); Add("arctic", L, "Aurora Char", 3f, 14f, Bite.Night);
+
+            // Christmas (Sim.Christmas): one of each rarity, in every water from 1 to 26 December. Not a water's page.
+            Add("xmas", C, "Holly Bream", 0.3f, 3f, Bite.Christmas); Add("xmas", U, "Tinsel Minnow", 0.02f, 0.1f, Bite.Christmas);
+            Add("xmas", R, "Candy Cane Wrasse", 0.3f, 3f, Bite.Christmas); Add("xmas", E, "Frostfin Pike", 3f, 22f, Bite.Christmas);
+            Add("xmas", L, "Starlight Ray", 8f, 40f, Bite.Christmas);
         }
     }
 }

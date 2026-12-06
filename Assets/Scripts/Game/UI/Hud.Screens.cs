@@ -10,7 +10,7 @@ namespace ReelEmpire.Game
     /// shop and the settings (sound, reminders, the account, Game Center, starting over; Apple's services are left out on Android).</summary>
     public sealed partial class Hud
     {
-        enum Page { None, Book, Awards, Shop, Settings, Harbours, Today, Crew, Season, Derby, Orders, Research, Guide, Collections }
+        enum Page { None, Book, Awards, Shop, Settings, Harbours, Today, Crew, Season, Derby, Orders, Research, Guide, Collections, Christmas }
         Page _screen; string _bookHarbour; RectTransform _screenRoot, _list; float _listY;
         readonly List<Image> _navDots = new List<Image>();
 
@@ -24,6 +24,7 @@ namespace ReelEmpire.Game
             _nav["today"] = NavButton(new Vector2(0, 0), new Vector2(368, 16), "TODAY", Ui.Ic("calendar"), Ui.Ink, () => Open(Page.Today), true);
             _nav["angling"] = NavButton(new Vector2(0, 0), new Vector2(84, 176), "FISH", Resources.Load<Sprite>("UI/Species/lake_largemouth_bass"), Color.white, OpenAngling, false);
             _nav["crew"] = NavButton(new Vector2(1, 0), new Vector2(-368, 16), "CREW", Resources.Load<Sprite>("UI/Faces/crew_brannock"), Color.white, () => Open(Page.Crew), true);
+            BuildChristmasNav();
             NavButton(new Vector2(1, 0), new Vector2(-226, 16), "SHOP", Ui.Art("gem"), Color.white, () => Open(Page.Shop), false);
             NavButton(new Vector2(1, 0), new Vector2(-84, 16), "MORE", Ui.Ic("gear"), Ui.Ink, () => Open(Page.Settings), false);
             _screenRoot = Ui.Rect("Screen", _root); _screenRoot.Fill();
@@ -62,6 +63,7 @@ namespace ReelEmpire.Game
                 if (pop > 0) { pop = Mathf.Max(0, pop - Time.unscaledDeltaTime); _navPop[kv.Key] = pop; }
                 kv.Value.localScale = Vector3.one * (1 + 0.18f * Mathf.Abs(Mathf.Sin(pop * 6)) * Mathf.Clamp01(pop));
             }
+            UpdateChristmasNav();
             if (_boostRoot != null && _boostRoot.gameObject.activeSelf != s.Unlocked("boost")) _boostRoot.gameObject.SetActive(s.Unlocked("boost"));
             if (ModalOpen || ScreenOpen || s.State.tutorialStep == 0) return;
             foreach (var f in Sim.Features)
@@ -76,6 +78,8 @@ namespace ReelEmpire.Game
                 if (_nav.ContainsKey(f)) _navPop[f] = 4; else if (f == "voyages" || f == "derby" || f == "season") _navPop["today"] = 4;
                 break;      // one piece of news at a time
             }
+            // Christmas: a card once a day while the season is on, when nothing else is on screen.
+            if (s.ChristmasWelcomeDue && !ModalOpen && _toast == null && !SheetOpen && !AnglingOpen) { ChristmasWelcome(); return; }
             if (s.StarterOfferDue && !SheetOpen) OfferStarter();
         }
 
@@ -191,6 +195,7 @@ namespace ReelEmpire.Game
                 case Page.Collections: ShowCollections(); break;
                 case Page.Research: ShowResearch(); break;
                 case Page.Guide: ShowGuide(); break;
+                case Page.Christmas: ShowChristmas(); break;
             }
         }
 
@@ -213,7 +218,7 @@ namespace ReelEmpire.Game
             if (s.Unlocked("research")) y = Entry(y, Ui.Ic("medal"), Ui.Ink, "Research at the chart room", s.State.notes + (s.State.notes == 1 ? " note" : " notes") + " in hand." + (s.ResearchReady ? " Something can be learned." : ""),
                 "OPEN", Ui.Blue, () => Open(Page.Research), null, s.ResearchReady);
             if (s.Unlocked("book")) { var town = s.NextTown; int cw = s.CollectionsWaiting;
-                y = Entry(y, Ui.Ic("target"), Ui.Ink, "Collections and the town", (cw > 0 ? cw + " collection" + (cw > 1 ? "s" : "") + " done: claim " + (cw > 1 ? "them" : "it") + " for your harbour. " : s.State.collections.Count + " of " + Sim.Collections.Length + " collections done. ") + (town != null ? "Next in town: " + town.Name.ToLowerInvariant() + " after " + town.Orders + " orders (" + s.State.ordersDone + ")." : "The town is all built."),
+                y = Entry(y, Ui.Ic("target"), Ui.Ink, "Collections and the town", (cw > 0 ? cw + " collection" + (cw > 1 ? "s" : "") + " done: claim " + (cw > 1 ? "them" : "it") + " for your harbour. " : s.State.collections.Count + " of " + System.Array.FindAll(Sim.Collections, c => s.CollectionShown(c)).Length + " collections done. ") + (town != null ? "Next in town: " + town.Name.ToLowerInvariant() + " after " + town.Orders + " orders (" + s.State.ordersDone + ")." : "The town is all built."),
                     "OPEN", Ui.Blue, () => Open(Page.Collections), null, cw > 0); }
             bool prize = s.DerbyPrizeWaiting >= 0;
             if (s.Unlocked("derby")) y = Entry(y, Ui.Ic("trophy"), Ui.Ink, "Weekend derby", prize ? "The last derby is over: your prize is waiting." : s.DerbyOn ? "On now: " + s.DerbyScore.ToString("N0") + " points, place " + s.DerbyRankNow + " of 50. Ends in " + Format.Time(s.DerbyLeft) + "." : "Friday to Sunday, every fish landed scores. The next one starts in " + Format.Time(s.DerbyIn) + ".",
@@ -509,16 +514,25 @@ namespace ReelEmpire.Game
         {
             var s = S;
             var p = Frame("SPECIES BOOK", 150);
-            // A tab for each harbour: the ones not reached yet are shown but shut.
+            // A tab for each harbour: the ones not reached yet are shown but shut. The Christmas page joins them in
+            // December, and for good once a festive fish is in the book.
+            bool xmasTab = s.ChristmasActive || s.FestiveCaught > 0;
+            if (!xmasTab && _bookHarbour == Sim.Festive) _bookHarbour = H.id;
+            float tabW = xmasTab ? 160 : 180, step = tabW + 6;
             for (int i = 0; i < Content.Harbours.Length; i++)
             {
                 var d = Content.Harbours[i]; bool open = i < s.State.harbours.Count; string id = d.Id;
                 var tab = Ui.Button("Tab", p, open ? d.Water.ToUpperInvariant() : "?", id == _bookHarbour ? Ui.Blue : Ui.Off, open ? (Action)(() => { _bookHarbour = id; _listY = 0; if (_list != null) _list.anchoredPosition = Vector2.zero; ShowBook(); }) : null, 26);
-                ((RectTransform)tab.transform).Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(40 + i * 186, -72), new Vector2(180, 66));
+                ((RectTransform)tab.transform).Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(40 + i * step, -72), new Vector2(tabW, 66));
+            }
+            if (xmasTab)
+            {
+                var tab = Ui.Button("Tab", p, "XMAS", _bookHarbour == Sim.Festive ? Berry : Ui.Off, () => { _bookHarbour = Sim.Festive; _listY = 0; if (_list != null) _list.anchoredPosition = Vector2.zero; ShowBook(); }, 26);
+                ((RectTransform)tab.transform).Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(40 + Content.Harbours.Length * step, -72), new Vector2(tabW, 66));
             }
             var all = Book.In(_bookHarbour);
             int trophyPct = Mathf.RoundToInt((float)((s.TrophyMult - 1) * 100));
-            var count = Ui.Label("C", p, s.CaughtIn(_bookHarbour) + " / " + all.Count + (s.PageComplete(_bookHarbour) ? "  +10% here" : ""), 28, Ui.Ink, TextAnchor.MiddleRight);
+            var count = Ui.Label("C", p, s.CaughtIn(_bookHarbour) + " / " + all.Count + (s.PageComplete(_bookHarbour) && _bookHarbour != Sim.Festive ? "  +10% here" : ""), 28, Ui.Ink, TextAnchor.MiddleRight);
             count.rectTransform.Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-44, -140), new Vector2(300, 40));
             var hall = Ui.Button("Hall", p, "TROPHIES" + (trophyPct > 0 ? "  +" + trophyPct + "%" : ""), Ui.Gold, () => OpenHall(null, () => Open(Page.Book)), 24);
             ((RectTransform)hall.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-40, -72), new Vector2(250, 66));

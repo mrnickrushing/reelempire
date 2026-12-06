@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Reel Empire's music, made here from nothing but arithmetic (so there is nothing to license): a breezy harbour
-loop of marimba, a plucked bass, soft pads and a shaker by day; a slower lullaby of the same by night. Writes Assets/Resources/Audio/Music/<name>.ogg.
+loop of marimba, a plucked bass, soft pads and a shaker by day; a slower lullaby of the same by night; two old carols
+with sleigh bells for Christmas. Writes Assets/Resources/Audio/Music/<name>.ogg.
 
     python3 Tools/art/music.py            # every track
 Needs numpy, scipy and ffmpeg.
@@ -144,6 +145,73 @@ night = [
     ("E", 3, MIN7, [(0, 10), (3, 7)]), ("G", 2, ADD9, [(2, 4)]), ("A", 2, MIN7, [(0, 7)]), ("B", 2, DOM7, [(2.5, 4)]),
     ("C", 3, MAJ7, [(0, 7)]), ("A", 2, MIN7, [(2, 3)]), ("D", 3, SUS, [(1, 7)]), ("B", 2, SUS, [(2, 5)]),
 ]
-which = sys.argv[1:] or ["day", "night"]
+# Christmas (1-26 December, Sim.ChristmasSeason): two carols long out of copyright, Jingle Bells (Pierpont, 1857) and
+# Deck the Halls (Welsh, traditional), on the marimba over pads and bass, with sleigh bells. Notes: (beat, name, octave, beats).
+def bells(seconds, rng):
+    """A shake of sleigh bells: a bright noise burst and a few high partials, dying fast."""
+    n = int(seconds * SR); t = np.arange(n) / SR
+    v = highpass(rng.standard_normal(n), 6500) * np.exp(-t * 18) * 0.6
+    for f in (5200, 6900, 8300): v += np.sin(2 * np.pi * f * rng.uniform(0.98, 1.02) * t) * np.exp(-t * 26) * 0.25
+    return np.stack([v * 0.9, v], axis=1)
+
+JINGLE = [  # sixteen bars in G
+    ("G", [(0, "B", 4, 1), (1, "B", 4, 1), (2, "B", 4, 2)]), ("G", [(0, "B", 4, 1), (1, "B", 4, 1), (2, "B", 4, 2)]),
+    ("G", [(0, "B", 4, 1), (1, "D", 5, 1), (2, "G", 4, 1.5), (3.5, "A", 4, 0.5)]), ("G", [(0, "B", 4, 4)]),
+    ("C", [(0, "C", 5, 1), (1, "C", 5, 1), (2, "C", 5, 1.5), (3.5, "C", 5, 0.5)]), ("G", [(0, "C", 5, 1), (1, "B", 4, 1), (2, "B", 4, 1), (3, "B", 4, 0.5), (3.5, "B", 4, 0.5)]),
+    ("A", [(0, "B", 4, 1), (1, "A", 4, 1), (2, "A", 4, 1), (3, "B", 4, 1)]), ("D", [(0, "A", 4, 2), (2, "D", 5, 2)]),
+    ("G", [(0, "B", 4, 1), (1, "B", 4, 1), (2, "B", 4, 2)]), ("G", [(0, "B", 4, 1), (1, "B", 4, 1), (2, "B", 4, 2)]),
+    ("G", [(0, "B", 4, 1), (1, "D", 5, 1), (2, "G", 4, 1.5), (3.5, "A", 4, 0.5)]), ("G", [(0, "B", 4, 4)]),
+    ("C", [(0, "C", 5, 1), (1, "C", 5, 1), (2, "C", 5, 1.5), (3.5, "C", 5, 0.5)]), ("G", [(0, "C", 5, 1), (1, "B", 4, 1), (2, "B", 4, 1), (3, "B", 4, 0.5), (3.5, "B", 4, 0.5)]),
+    ("D", [(0, "D", 5, 1), (1, "D", 5, 1), (2, "C", 5, 1), (3, "A", 4, 1)]), ("G", [(0, "G", 4, 4)]),
+]
+DECK = [  # sixteen bars in G
+    ("G", [(0, "D", 5, 1.5), (1.5, "C", 5, 0.5), (2, "B", 4, 1), (3, "A", 4, 1)]), ("G", [(0, "G", 4, 1), (1, "A", 4, 1), (2, "B", 4, 1), (3, "G", 4, 1)]),
+    ("D", [(0, "A", 4, 0.5), (0.5, "B", 4, 0.5), (1, "C", 5, 0.5), (1.5, "A", 4, 0.5), (2, "B", 4, 1.5), (3.5, "A", 4, 0.5)]), ("G", [(0, "G", 4, 1), (1, "F#", 4, 1), (2, "G", 4, 2)]),
+    ("G", [(0, "D", 5, 1.5), (1.5, "C", 5, 0.5), (2, "B", 4, 1), (3, "A", 4, 1)]), ("G", [(0, "G", 4, 1), (1, "A", 4, 1), (2, "B", 4, 1), (3, "G", 4, 1)]),
+    ("D", [(0, "A", 4, 0.5), (0.5, "B", 4, 0.5), (1, "C", 5, 0.5), (1.5, "A", 4, 0.5), (2, "B", 4, 1.5), (3.5, "A", 4, 0.5)]), ("G", [(0, "G", 4, 1), (1, "F#", 4, 1), (2, "G", 4, 2)]),
+    ("D", [(0, "A", 4, 1.5), (1.5, "B", 4, 0.5), (2, "C", 5, 1), (3, "A", 4, 1)]), ("G", [(0, "B", 4, 1.5), (1.5, "C", 5, 0.5), (2, "D", 5, 1), (3, "A", 4, 1)]),
+    ("A", [(0, "B", 4, 0.5), (0.5, "C#", 5, 0.5), (1, "D", 5, 1), (2, "E", 5, 0.5), (2.5, "F#", 5, 0.5), (3, "G", 5, 1)]), ("D", [(0, "F#", 5, 1), (1, "E", 5, 1), (2, "D", 5, 2)]),
+    ("G", [(0, "D", 5, 1.5), (1.5, "C", 5, 0.5), (2, "B", 4, 1), (3, "A", 4, 1)]), ("G", [(0, "G", 4, 1), (1, "A", 4, 1), (2, "B", 4, 1), (3, "G", 4, 1)]),
+    ("C", [(0, "E", 5, 0.5), (0.5, "E", 5, 0.5), (1, "E", 5, 0.5), (1.5, "E", 5, 0.5), (2, "D", 5, 1.5), (3.5, "C", 5, 0.5)]), ("G", [(0, "B", 4, 1), (1, "A", 4, 1), (2, "G", 4, 2)]),
+]
+CHORD = {"G": ("G", 2, MAJ), "C": ("C", 3, MAJ), "D": ("D", 3, DOM7), "A": ("A", 2, DOM7)}
+
+def carols(name="christmas", bpm=116, seed=25):
+    rng = np.random.default_rng(seed)
+    beat = 60.0 / bpm; bar = beat * 4
+    bars = JINGLE + DECK
+    length = bar * len(bars)
+    mix = np.zeros((int((length + 5.0) * SR), 2))
+    for b, (ch, tune) in enumerate(bars):
+        t0 = b * bar
+        root, octv, tones = CHORD[ch]; base = hz(root, octv)
+        for iv in tones: add(mix, t0, pad(base * 2 * 2 ** (iv / 12.0), bar + 1.2, rng), 0.045)
+        add(mix, t0, bass(base, beat * 1.8), 0.3); add(mix, t0 + beat * 2, bass(base * 1.5, beat * 1.8), 0.22)
+        for k, s in enumerate([0.5, 1.5, 2.5, 3.5]):        # off-beat chord on the marimba, low
+            iv = (list(tones) + [12])[k % (len(tones) + 1)]
+            add(mix, t0 + s * beat, keys(base * 2 * 2 ** (iv / 12.0), beat * 1.6, rng.uniform(0.5, 0.75)), 0.1)
+        for s, note, o, dur in tune:                       # the carol itself, a touch doubled an octave up
+            f = hz(note, o)
+            add(mix, t0 + s * beat + rng.uniform(-0.006, 0.006), keys(f, beat * max(1.2, dur * 1.2), 1.0), 0.2)
+            add(mix, t0 + s * beat, keys(f * 2, beat * 1.2, 0.5), 0.05)
+        for q in range(8):                                 # sleigh bells on every eighth, a little ahead on the off-beats
+            add(mix, t0 + q * beat / 2 - (0.012 if q % 2 else 0), bells(0.25, rng), 0.05 if q % 2 else 0.075)
+        add(mix, t0, kick(), 0.22); add(mix, t0 + beat * 2, kick(), 0.16)
+    mix = room(mix, rng, wet=0.25)
+    n = int(length * SR)
+    loop = mix[:n].copy(); extra = mix[n:]; loop[:len(extra)] += extra[:n]
+    loop = np.stack([lowpass(loop[:, 0], 10000), lowpass(loop[:, 1], 10000)], axis=1)
+    loop /= np.abs(loop).max() / 0.72
+    with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f: tmp = f.name
+    with wave.open(tmp, "wb") as w:
+        w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR)
+        w.writeframes((np.clip(loop, -1, 1) * 32767).astype("<i2").tobytes())
+    dst = os.path.join(OUT, name + ".ogg")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", tmp, "-c:a", "libvorbis", "-q:a", "4", dst], check=True)
+    os.unlink(tmp)
+    print(name, "%.0f s" % length, "%d KB" % (os.path.getsize(dst) // 1024))
+
+which = sys.argv[1:] or ["day", "night", "christmas"]
 if "day" in which: track("day", 100, day, 21)
 if "night" in which: track("night", 70, night, 33, bright=0.8, drums=False)
+if "christmas" in which: carols()

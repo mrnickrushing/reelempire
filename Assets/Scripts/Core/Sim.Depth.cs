@@ -15,7 +15,7 @@ namespace ReelEmpire.Core
     public sealed class Preset { public bool saved; public List<int> baits = new List<int>(); public List<string> duty = new List<string>(); }
 
     /// <summary>The weekend derby's rules this time.</summary>
-    public enum DerbyFormat { Classic, Variety, HandLine, BigOnes }
+    public enum DerbyFormat { Classic, Variety, HandLine, BigOnes, Christmas }
 
     /// <summary>
     /// Depth: fish that fight in their own ways, customers who come to know the harbour (and their favourite lines),
@@ -223,18 +223,25 @@ namespace ReelEmpire.Core
 
         // ---- derby formats ----
 
-        public static readonly string[] FormatNames = { "Classic Derby", "Variety Derby", "Hand-Line Derby", "Big Ones Derby" };
+        public static readonly string[] FormatNames = { "Classic Derby", "Variety Derby", "Hand-Line Derby", "Big Ones Derby", "Christmas Derby" };
         public static readonly string[] FormatRules =
         {
             "Every fish counts, the rarer the more: 1, 3, 10, 40 and 200 points.",
             "Each kind of fish counts once this weekend, for 20 times its usual points. Fish every water.",
             "Only fish you land by hand count, for three times the points.",
             "Only rare fish or better count, for twice the points.",
+            "Every fish counts, and the five festive fish count ten times over.",
         };
         /// <summary>How the rivals' and the goals' scores scale with the format (fewer fish count in some).</summary>
-        static readonly double[] FormatScale = { 1, 0.35, 0.2, 0.6 };
+        static readonly double[] FormatScale = { 1, 0.35, 0.2, 0.6, 1.25 };
 
-        public static DerbyFormat FormatOf(long derby) { return (DerbyFormat)(int)(((derby % 4) + 4) % 4); }
+        /// <summary>The weekends that start in the Christmas season (1-26 December) are the Christmas Derby; the rest turn
+        /// through the four formats.</summary>
+        public static DerbyFormat FormatOf(long derby)
+        {
+            if (InSeason(DateAt(DerbyStartsAt + derby * Week))) return DerbyFormat.Christmas;
+            return (DerbyFormat)(int)(((derby % 4) + 4) % 4);
+        }
         public DerbyFormat DerbyFormatNow { get { return FormatOf(DerbyIndex); } }
         public static double ScaleOf(long derby) { return FormatScale[(int)FormatOf(derby)]; }
 
@@ -250,6 +257,7 @@ namespace ReelEmpire.Core
                 case DerbyFormat.Variety: return State.derbyKinds.Contains(sp.Id) ? 0 : basic * 20;
                 case DerbyFormat.HandLine: return byHand ? basic * 3 : 0;
                 case DerbyFormat.BigOnes: return sp.Rarity >= Rarity.Rare ? basic * 2 : 0;
+                case DerbyFormat.Christmas: return IsFestive(sp) ? basic * 10 : basic;
                 default: return basic;
             }
         }

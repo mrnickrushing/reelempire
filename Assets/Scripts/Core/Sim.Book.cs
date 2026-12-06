@@ -8,6 +8,7 @@ namespace ReelEmpire.Core
     {
         SpeciesDef PickSpecies(HarbourState h, BaitDef bait)
         {
+            var festive = FestiveBite(false); if (festive != null) return festive;
             var odds = OddsFor(h, bait);
             int roll = (int)(Roll() * 1000), r = 0, acc = 0;
             for (; r < odds.Length - 1; r++) { acc += odds[r]; if (roll < acc) break; }

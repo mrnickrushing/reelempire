@@ -30,6 +30,17 @@ namespace ReelEmpire.Game
             "Buy NEXT to go straight to the next milestone level.",
             "No forced ads: one only plays when you tap for it.",
         };
+        /// <summary>1-26 December (by the phone's own date: the game isn't loaded yet).</summary>
+        static readonly string[] ChristmasTips =
+        {
+            "A new door on the advent calendar every day until the 25th. Tap XMAS.",
+            "Five festive fish bite in every water this Christmas. A hand line (FISH) finds them most.",
+            "The Christmas Derby runs on the December weekends: festive fish score ten times the points.",
+            "Land all five festive fish for 100 gems and a snowman on your quay.",
+            "Missed a door? It still opens for a few gems until the 26th.",
+        };
+        static bool Christmas { get { return ReelEmpire.Core.Sim.InSeason(System.DateTime.Now); } }
+        RectTransform[] _flakes; float[] _flakeSpeed;
 
         CanvasGroup _group;
         RectTransform _fill, _plane, _rays;
@@ -72,9 +83,10 @@ namespace ReelEmpire.Game
             var title = Ui.Label("Title", root, "REEL EMPIRE", 180, Color.white);
             title.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -150), new Vector2(1400, 210));
             title.Stroke(7f);
-            var ribbon = Ui.Ribbon("Ribbon", root, Ui.Coral);
-            ribbon.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -360), new Vector2(520, 118));
-            var sub = Ui.Label("Sub", ribbon.transform, "IDLE TYCOON", 54, Color.white);
+            bool xmas = Christmas;
+            var ribbon = Ui.Ribbon("Ribbon", root, xmas ? new Color(0.16f, 0.52f, 0.3f) : Ui.Coral);
+            ribbon.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -360), new Vector2(xmas ? 680 : 520, 118));
+            var sub = Ui.Label("Sub", ribbon.transform, xmas ? "MERRY CHRISTMAS" : "IDLE TYCOON", 54, Color.white);
             sub.rectTransform.Fill(); sub.rectTransform.offsetMin = new Vector2(0, 24); sub.Stroke(2.5f);
 
             // The bar: a paper track, a green fill, a coin riding its leading edge.
@@ -90,7 +102,23 @@ namespace ReelEmpire.Game
             _percent.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 420), new Vector2(800, 54));
             _percent.Stroke(2.5f);
 
-            var tip = Ui.Label("Tip", root, Tips[Random.Range(0, Tips.Length)], 36, Color.white, TextAnchor.MiddleCenter, false);
+            if (xmas)
+            {
+                int left = 26 - System.DateTime.Now.Day + 1;
+                var days = Ui.Label("Days", root, left == 1 ? "Last day of Christmas at the harbour" : left + " days of Christmas left", 44, Color.white);
+                days.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -486), new Vector2(1000, 60)); days.Stroke(2.5f);
+                // Snow falling over everything (soft dots drifting down, wrapped round at the bottom).
+                _flakes = new RectTransform[60]; _flakeSpeed = new float[60];
+                for (int i = 0; i < _flakes.Length; i++)
+                {
+                    var f = Ui.Img("Flake", root, new Color(1, 1, 1, Random.Range(0.55f, 0.95f)), true); f.raycastTarget = false;
+                    float size = Random.Range(10f, 26f);
+                    f.rectTransform.Place(new Vector2(Random.value, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -Random.Range(0f, 1500f)), new Vector2(size, size));
+                    _flakes[i] = f.rectTransform; _flakeSpeed[i] = size * 6;
+                }
+            }
+            var pool = xmas && Random.value < 0.6f ? ChristmasTips : Tips;
+            var tip = Ui.Label("Tip", root, pool[Random.Range(0, pool.Length)], 36, Color.white, TextAnchor.MiddleCenter, false);
             tip.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 220), new Vector2(1000, 100));
             tip.Stroke(2f);
 
@@ -118,6 +146,14 @@ namespace ReelEmpire.Game
             _plane.anchoredPosition = new Vector2(0, Mathf.Sin(_age * 6) * 2);
             _percent.text = _shown >= 0.999f ? "LINES AWAY!" : "Rigging the boats  " + Mathf.RoundToInt(_shown * 100) + "%";
             _rays.localRotation = Quaternion.Euler(0, 0, _age * 10);
+            if (_flakes != null)
+                for (int i = 0; i < _flakes.Length; i++)
+                {
+                    var p = _flakes[i].anchoredPosition;
+                    p.y -= _flakeSpeed[i] * dt; p.x += Mathf.Sin(_age * 1.3f + i) * 14 * dt;
+                    if (p.y < -1500) p.y = 20;
+                    _flakes[i].anchoredPosition = p;
+                }
             if (Done && _shown >= 0.999f && _age > 2.2f)
             {
                 _fade -= dt * 2.2f;

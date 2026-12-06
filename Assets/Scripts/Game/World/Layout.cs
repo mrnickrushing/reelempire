@@ -59,7 +59,21 @@ namespace ReelEmpire.Game
         public Color Roof = Palette.Hex(0x8C98A2), MarketRoof = Palette.Hex(0x2F7A8A); public SurfaceKind RoofSurf = SurfaceKind.Tin;
         public Color Quay = Palette.Hex(0xD9A066); public SurfaceKind QuaySurf = SurfaceKind.Planks;
 
+        /// <summary>1-26 December (Sim.ChristmasSeason, set before the harbour is built): every water under snow.</summary>
+        public static bool Christmas;
+
         public static Theme For(string harbour)
+        {
+            var t = Of(harbour);
+            if (Christmas && !t.Ice)
+            {
+                t.Grass = Color.Lerp(t.Grass, Palette.Hex(0xF2F6FA), 0.85f); t.Lilies = false;
+                t.Roof = Palette.Hex(0xF2F6FA); t.MarketRoof = Palette.Hex(0xF2F6FA); t.RoofSurf = SurfaceKind.None;
+            }
+            return t;
+        }
+
+        static Theme Of(string harbour)
         {
             switch (harbour)
             {

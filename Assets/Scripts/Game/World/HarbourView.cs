@@ -70,6 +70,8 @@ namespace ReelEmpire.Game
         }
         int _gearKey;
 
+        bool _xmas;
+
         void Rebuild()
         {
             for (int i = transform.childCount - 1; i >= 0; i--) Destroy(transform.GetChild(i).gameObject);
@@ -78,6 +80,7 @@ namespace ReelEmpire.Game
             _moving = new GameObject("Moving").transform; _moving.SetParent(transform, false);
             var h = H;
             _berths = h.berths.Count; _nHaul = h.haulers.Count; _nTruck = h.trucks.Count; _harbour = h.id;
+            Theme.Christmas = _xmas = S.ChristmasSeason;
             _worksKey = WorksKey(h); _lookKey = LookKey(); _gearKey = GearKey(h);
             Scenery.Paint = Theme.For(h.id).Paint;
             var market = Look("market"); Scenery.MarketLook = market != null ? (Color?)Tint(market) : null; Scenery.MarketHue = market != null ? market.Hue : 0;
@@ -116,6 +119,7 @@ namespace ReelEmpire.Game
             BuildLamps();
             var bunting = Look("bunting"); if (bunting != null) Decor.Bunting(_static, Tint(bunting));
             Decor.Build(_static, S.Decor, h.berths.Count);
+            if (_xmas) ChristmasWorld.Build(_static);
             // Life: gulls over the water, the lighthouse's beam (the hall makes its own smoke).
             if (!Theme.For(h.id).Ice) Life.Gulls(_moving, 5, h.id.GetHashCode());
             if (S.WorkLevel(h, "lamp") > 0) Life.LighthouseBeam(_static, new Vector3(3, Layout.QuayY + 15.2f, 62));      // the lamp is one of the works
@@ -251,7 +255,7 @@ namespace ReelEmpire.Game
         {
             var s = S; if (s == null) return;
             var h = H;
-            if (h.id != _harbour || h.berths.Count != _berths || h.haulers.Count != _nHaul || h.trucks.Count != _nTruck || WorksKey(h) != _worksKey || GearKey(h) != _gearKey) Rebuild();
+            if (h.id != _harbour || S.ChristmasSeason != _xmas || h.berths.Count != _berths || h.haulers.Count != _nHaul || h.trucks.Count != _nTruck || WorksKey(h) != _worksKey || GearKey(h) != _gearKey) Rebuild();
             else if ((_lookIn -= Time.unscaledDeltaTime) <= 0 || _lookNow) { _lookIn = 0.5f; _lookNow = false; if (LookKey() != _lookKey) Rebuild(); }
             float time = Time.time;
             // Dusk: the lamps come on one after another, and the lighthouse starts to turn.

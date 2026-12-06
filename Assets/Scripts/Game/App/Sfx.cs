@@ -27,9 +27,17 @@ namespace ReelEmpire.Game
         /// Keeps the music with the clock: the day loop while the sun is up, the quieter night one after dark, a slow
         /// cross-fade between them, and both down while the title screen or a card wants quiet (<paramref name="duck"/>).
         /// </summary>
+        /// <summary>1-26 December: the carols take the daytime track's place (the night lullaby stays).</summary>
+        public static bool Christmas;
+        static AudioClip _dayClip, _carols;
+
         public static void TickMusic(float night, float dt, float duck = 1f)
         {
             if (_day == null) return;
+            if (_dayClip == null) _dayClip = _day.clip;
+            if (Christmas && _carols == null) _carols = Resources.Load<AudioClip>("Audio/Music/christmas");
+            var dayWant = Christmas && _carols != null ? _carols : _dayClip;
+            if (_day.clip != dayWant && (!_day.isPlaying || _day.volume <= 0.0001f)) { _day.Stop(); _day.clip = dayWant; }      // changed while silent
             float on = Music ? MusicLevel * duck : 0;
             float wantDay = on * (1 - night), wantNight = on * night * 1.1f;
             _day.volume = Mathf.MoveTowards(_day.volume, wantDay, dt * 0.12f);

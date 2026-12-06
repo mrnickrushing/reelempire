@@ -119,6 +119,8 @@ namespace ReelEmpire.Game
             GameCenter.Sync(Sim);
             if (Sim.State.tutorialStep == 2) Ads.Start();      // no advert SDK while Marta is still teaching
             Ads.Tick();
+            Sfx.Christmas = Sim.ChristmasSeason;
+            Shader.SetGlobalFloat("_SnowCover", Sim.ChristmasSeason ? 1 : 0);
             Sfx.TickMusic(Sim.Night, Time.unscaledDeltaTime);
             Sfx.TickAmbience(Sim.Night, Time.unscaledDeltaTime);
             if ((_saveIn -= Time.unscaledDeltaTime) <= 0) { _saveIn = 10f; Save(); }
