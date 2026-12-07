@@ -101,9 +101,9 @@ def _():
     print("  " + L["contentRightsDeclaration"])
 
 
-@section("app info en-US (subtitle, privacy policy)")
+@section("app info en-US (name, subtitle, privacy policy)")
 def _():
-    attrs = {"subtitle": L["subtitle"], "privacyPolicyUrl": L["privacyPolicyUrl"]}
+    attrs = {"name": L["name"], "subtitle": L["subtitle"], "privacyPolicyUrl": L["privacyPolicyUrl"]}
     locs = pages("/v1/appInfos/%s/appInfoLocalizations" % INFO["id"])
     loc = next((x for x in locs if x["attributes"]["locale"] == L["locale"]), None)
     if loc:
