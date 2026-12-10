@@ -82,7 +82,7 @@ namespace ReelEmpire.Game
         void UpdateTutorial()
         {
             var st = S.State;
-            bool on = st.tutorialStep == 1 && !ModalOpen && !ScreenOpen;
+            bool on = st.tutorialStep == 1 && !ModalOpen && !ScreenOpen && !AnglingOpen;
             var g = S.Goal;
             if (st.tutorialStep == 1 && (g == null || !Coach.ContainsKey(g.Id)))
             {

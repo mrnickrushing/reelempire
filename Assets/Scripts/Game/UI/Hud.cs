@@ -123,7 +123,7 @@ namespace ReelEmpire.Game
             var fl = Ui.Label("T", flag.transform, "TOO SLOW", 24, Color.white); fl.rectTransform.Fill(); fl.rectTransform.offsetMin = new Vector2(0, 4); fl.Stroke(2f);
 
             BuildSkills();
-            BuildGuide();
+            BuildGuide(); BuildTask();
             BuildTarget();
             BuildNav();
             BuildSheet();
@@ -190,6 +190,7 @@ namespace ReelEmpire.Game
             UpdateSkills();
             UpdateAngling();
             UpdateGuide();
+            UpdateActive();
             UpdateTarget();
             UpdateSheet();
             UpdateFx();

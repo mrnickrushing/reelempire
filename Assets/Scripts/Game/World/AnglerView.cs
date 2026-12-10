@@ -371,7 +371,7 @@ namespace ReelEmpire.Game
             var b = Hands; var tip = Tip();
             var toward = (_floatAt - tip); toward.y = Mathf.Min(toward.y, 0); toward = toward.sqrMagnitude > 0.01f ? toward.normalized : Out;
             var bow = (toward * 0.9f + Vector3.down * 0.7f) * _bend * 1.2f;
-            if (_mode == Mode.Fight && _running) bow += Side * Mathf.Sin(time * 25) * 0.05f;
+            if (_mode == Mode.Fight && (_running || _warning)) bow += Side * Mathf.Sin(time * 25) * (_running ? 0.05f : 0.03f);      // trembling: time to let go
             var c = b + (tip - b) * 0.55f;
             int n = _rod.positionCount;
             for (int i = 0; i < n; i++)
@@ -402,7 +402,7 @@ namespace ReelEmpire.Game
                 if (p.y < Water) p.y = Water;
                 _line.SetPosition(i, p);
             }
-            var tight = Color.Lerp(Palette.Hex(0xF4F1E6), Palette.Hex(0xFF5A3C), Mathf.InverseLerp(0.8f, 1f, _mode == Mode.Fight ? _tension : 0));
+            var tight = Color.Lerp(Palette.Hex(0xF4F1E6), Palette.Hex(0xFF5A3C), Mathf.InverseLerp(ReelEmpire.Core.Fight.CueTop - 0.05f, 1f, _mode == Mode.Fight ? _tension : 0));
             _line.startColor = _line.endColor = tight;
         }
 

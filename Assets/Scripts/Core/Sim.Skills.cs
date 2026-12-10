@@ -91,6 +91,7 @@ namespace ReelEmpire.Core
                 if (moved > 0) { h.raw += moved; Hauled?.Invoke(moved); }
             }
             State.skillsUsed++;
+            ContractSkill();
             Touch();
             return true;
         }

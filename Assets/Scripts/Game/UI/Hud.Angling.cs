@@ -18,7 +18,7 @@ namespace ReelEmpire.Game
         Text _angHead, _angHint, _angButtonText;
         Image _angButton, _tensionBack;
         PressArea _press;
-        Fight _fight; SpeciesDef _hooked; bool _warned;
+        Fight _fight; SpeciesDef _hooked; bool _warned; FightCue _cue;
         float _aimT, _waitLeft, _biteLeft, _quality, _hapticAt;
 
         static readonly Color Gauge = new Color(0.72f, 0.78f, 0.84f);
@@ -62,6 +62,7 @@ namespace ReelEmpire.Game
             var tl = Ui.Label("TL", _tensionBack.transform, "LINE", 18, Ui.Dim); tl.raycastTarget = false; tl.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 0), new Vector2(0, 2), new Vector2(90, 24));
             var close = Ui.Button("X", _angRoot, "✕", Ui.Coral, CloseAngling, 34);
             ((RectTransform)close.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-30, -30), new Vector2(96, 96));
+            BuildAngTag(_angRoot);
             TryClear(true);
             Telemetry.Log("Angling.opened", ("Angling.handCaught", S.State.handCaught.ToString()));
             StartCast();
@@ -119,8 +120,8 @@ namespace ReelEmpire.Game
                     Sfx.Play("confirm", 0.8f); Haptics.Success();
                     view?.Hooked(_hooked);
                     _reelBar.gameObject.SetActive(true); _tensionBack.gameObject.SetActive(true);
-                    _angHead.text = "Fish on!"; _angHint.text = Sim.StyleHints[(int)style] + " Hold to reel, keep the line in the green.";
-                    _angButtonText.text = "HOLD TO REEL"; _angButton.color = Ui.Blue;
+                    _angHead.text = "Fish on!"; _angHint.text = Sim.StyleHints[(int)style] + " Do what the button says: hold for REEL and HOLD STEADY, let go on RELEASE.";
+                    _angButtonText.text = "REEL!"; _angButton.color = Ui.Blue; _cue = FightCue.Reel;
                     break;
                 }
                 case Cast.Done: StartCast(); Sfx.Play("click", 0.5f); break;
@@ -159,16 +160,22 @@ namespace ReelEmpire.Game
                     bool hold = _press != null && _press.Held;
                     // Whole steps of a sixtieth, so a slow frame plays the same fight.
                     for (float left = Mathf.Min(dt, 0.1f); left > 0; left -= 1f / 60) _fight.Step(Mathf.Min(left, 1f / 60), hold);
-                    view.Fight(_fight.Tension, _fight.Progress, _fight.Running, _fight.Warning);
+                    view.Fight(_fight.Tension, _fight.Progress, _fight.Running, _fight.Warning || _fight.Cue == FightCue.Release);      // the rod shakes when the button says RELEASE
                     _tensionMark.anchoredPosition = new Vector2(0, Mathf.Clamp01(_fight.Tension) * 136);
                     _reelFill.anchorMax = new Vector2(_fight.Progress, 1);
                     _tensionBack.color = _fight.Tension > 0.92f ? Color.Lerp(Gauge, Ui.Coral, 0.5f + 0.5f * Mathf.Sin(t * 30)) : Gauge;
                     // A run is telegraphed: the fish tenses, the float shivers and a creak sounds a moment before it bolts.
                     if (_fight.Warning && !_warned) { _warned = true; Sfx.Play("click", 0.9f, 0.55f); Haptics.Light(); }
                     if (!_fight.Warning) _warned = false;
-                    _angHead.text = _fight.Running ? "It's running: EASE OFF!" : _fight.Warning ? "It's tensing up..." : _fight.Tension < Fight.BandLow ? "Too slack: reel!" : "Fish on!  <size=24><color=#5A6E82>" + Sim.StyleNames[(int)_fight.Style].ToUpperInvariant() + "</color></size>";
-                    _angButtonText.text = _fight.Running ? "LET GO!" : "HOLD TO REEL";
-                    _angButton.color = _fight.Running ? Ui.Coral : _fight.Warning ? Ui.Gold : Ui.Blue;
+                    // The main cue comes from the line itself (Fight.Cue): REEL when it's slack, HOLD STEADY in the green, RELEASE
+                    // near the top or when the fish runs. Following it alone lands every kind; the rod and the phone say it too.
+                    var cue = _fight.Cue;
+                    if (cue != _cue) { _cue = cue; if (cue == FightCue.Release) Haptics.Medium(); else Haptics.Light(); }
+                    string style = "<size=24><color=#5A6E82>" + Sim.StyleNames[(int)_fight.Style].ToUpperInvariant() + "</color></size>";
+                    _angHead.text = _fight.Running ? "It's running! Let it go" : cue == FightCue.Release ? "The line's tight: ease off  " + style : cue == FightCue.Reel ? "Slack line: reel in  " + style : _fight.Warning ? "It's tensing up...  " + style : "In the green  " + style;
+                    _angButtonText.text = cue == FightCue.Release ? "RELEASE!" : cue == FightCue.Reel ? "REEL!" : "HOLD STEADY";
+                    _angButton.color = cue == FightCue.Release ? Ui.Coral : cue == FightCue.Reel ? Ui.Blue : Ui.Green;
+                    _angButton.rectTransform.localScale = Vector3.one * (cue == FightCue.Release ? 1 + 0.06f * Mathf.Abs(Mathf.Sin(t * 14)) : 1);
                     if (hold && t > _hapticAt) { Haptics.Light(); _hapticAt = t + (_fight.Tension > 0.85f ? 0.08f : 0.22f); }
                     if (_fight.State == FightState.Landed) Landed();
                     else if (_fight.State == FightState.Snapped) { Sfx.Play("error", 0.7f); view.Lost(true); Finish("The line snapped!", "Too tight for too long. Let go the moment it runs, then reel again."); }
@@ -186,6 +193,9 @@ namespace ReelEmpire.Game
             string tag = c.First ? "  <color=#D9631E>NEW SPECIES" + (c.Gems > 0 ? " +" + c.Gems + " gems" : "") + "</color>" : c.Record ? "  <color=#D9631E>YOUR BIGGEST YET</color>" : "";
             Finish(c.Species.Name + "  " + c.Kg.ToString(c.Kg < 10 ? "0.0" : "0") + " kg", RarityName(c.Species.Rarity) + "  ·  +" + Format.Money(c.Cash) + tag);
             GameRoot.Instance.Save();
+            if (S.ErrandStage == 2) { ShowErrandDone(); return; }      // Marta's errand: the order ticket, ticked
+            var ch = S.Charter;
+            if (ch != null && ch.got && ch.species == c.Species.Id) { Sfx.Play("claim", 0.9f); Toast("Charter: the " + c.Species.Name + " you came for!"); }
             if (c.Record) ShowRecord(c);       // a record is an event of its own, over the fish held up on the quay
         }
 

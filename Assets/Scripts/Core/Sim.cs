@@ -47,6 +47,7 @@ namespace ReelEmpire.Core
             if (dt <= 0) return;
             RollTasks();        // the day's counts start when the day does, not when the page is first opened
             TickOrders();
+            TickContracts();
             TickBonus(dt);
             TickMend(H, dt);
             if (State.firstDay < 0) State.firstDay = Today;
@@ -119,7 +120,7 @@ namespace ReelEmpire.Core
                     c.turned = true;
                     double cash = c.value * IncomeMult(h) * (SkillRunning("price") ? 2 : 1);
                     // Orders count what this truck carried, product by product, once it is sold.
-                    if (c.cargo != null) { for (int k = 0; k < c.cargo.Count; k++) if (c.cargo[k] > 0) OrderSold(h, k, c.cargo[k]); c.cargo.Clear(); }
+                    if (c.cargo != null) { for (int k = 0; k < c.cargo.Count; k++) if (c.cargo[k] > 0) { OrderSold(h, k, c.cargo[k]); ContractSold(h, k, c.cargo[k]); } c.cargo.Clear(); }
                     c.load = 0; c.value = 0;
                     Pay(h, cash);
                     if (cash > 0) { State.sales++; Sold?.Invoke(cash); }
@@ -193,13 +194,14 @@ namespace ReelEmpire.Core
             var bait = BaitOf(h, berth);
             var sp = PickSpecies(h, bait);
             float kg = sp.MinKg + (sp.MaxKg - sp.MinKg) * (float)Math.Pow(Roll(), 2.2);
-            double units = CatchOf(h, berth) * bait.Catch * Content.RarityValue[(int)sp.Rarity] * WearFactor(b.wear);
+            double units = CatchOf(h, berth) * bait.Catch * Content.RarityValue[(int)sp.Rarity] * WearFactor(b.wear) * (ShoalIn ? 1.5 : 1);      // a contract's shoal
             WearTrip(h, berth);
             b.crate += units;
             State.trips++; State.fish++;
             bool first = Record(sp, kg);
             DerbyCatch(sp, false);
             OrderCatch(h, sp);
+            ContractCatch(h, berth, sp);
             if (first) AddSeasonPoints(20);
             Caught?.Invoke(berth, sp, kg, units, first);
         }
