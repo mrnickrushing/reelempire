@@ -40,9 +40,11 @@ unity command --project-path "$ROOT" editor.playmode stop >/dev/null 2>&1 || tru
 unity status --until-ready >/dev/null
 RESULT="$ROOT/Temp/ios-export-$RUN.txt"
 rm -f "$RESULT"
+# An open Editor keeps the player settings it loaded: after a pull that changed the version it would still build the
+# old one (the check below caught exactly that), so the committed version is set for the build.
 # The eval's own timeout is short; the build carries on in the Editor, which writes this run's result to its own file.
 unity command --project-path "$ROOT" script eval --timeout 3000 --code \
-  "UnityEditor.PlayerSettings.iOS.appleDeveloperTeamID = \"PH4AKDQ4Q7\"; ReelEmpire.EditorTools.BuildScript.BuildIos(\"$RUN\"); return 0;" >/dev/null 2>&1 || true
+  "UnityEditor.PlayerSettings.iOS.appleDeveloperTeamID = \"PH4AKDQ4Q7\"; UnityEditor.PlayerSettings.bundleVersion = \"$VERSION\"; ReelEmpire.EditorTools.BuildScript.BuildIos(\"$RUN\"); return 0;" >/dev/null 2>&1 || true
 for i in $(seq 1 360); do [ -s "$RESULT" ] && break; sleep 5; done
 [ -s "$RESULT" ] || { echo "no result from the Editor for run $RUN after 30 minutes"; exit 1; }
 cat "$RESULT"
