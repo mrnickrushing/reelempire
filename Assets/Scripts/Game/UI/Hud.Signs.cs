@@ -14,6 +14,7 @@ namespace ReelEmpire.Game
         readonly List<Sign> _berthSigns = new List<Sign>();
         readonly List<RectTransform> _tapBubbles = new List<RectTransform>();
         Sign _dockSign, _hallSign, _marketSign, _nextSign; Sign _orderSign;
+        int _slow = -1; readonly List<Image> _neckDots = new List<Image>();      // the chain's slowest step, and the dotted line up to its building
         int _signBerths = -1;
 
         Sign MakeSign(Action tap, float width = 132)
@@ -46,6 +47,46 @@ namespace ReelEmpire.Game
             _orderSign = MakeSign(() => Open(Page.Orders), 250); _orderSign.Up.gameObject.SetActive(false); _orderSign.Label.rectTransform.offsetMax = new Vector2(-8, 0);
             if (_nextSign != null) { _nextSign.Up.gameObject.SetActive(false); _nextSign.Rt.pivot = new Vector2(1, 0); }      // it reaches out over the water from the pier's end
             for (int i = 0; i < h.berths.Count + 2; i++) _tapBubbles.Add(MakeBubble());
+            _neckDots.Clear();
+            for (int i = 0; i < 16; i++)
+            {
+                var d = Ui.ArtImg("Neck", _signs, "badge", Ui.Coral, 0); d.raycastTarget = false; d.rectTransform.SetAsFirstSibling();
+                d.rectTransform.anchorMin = d.rectTransform.anchorMax = Vector2.zero; d.rectTransform.sizeDelta = new Vector2(21, 22); d.gameObject.SetActive(false); _neckDots.Add(d);
+            }
+        }
+
+        /// <summary>The slowest step of the chain, on the harbour itself: its sign goes coral and a line of dots runs
+        /// from TOO SLOW on the chain up to the building (for the boats, the dock that lands least).</summary>
+        void UpdateNeck(int weakBerth)
+        {
+            Sign target = _slow == 0 && weakBerth < _berthSigns.Count ? _berthSigns[weakBerth] : _slow == 1 ? _dockSign : _slow == 2 ? _hallSign : _slow == 3 ? _marketSign : null;
+            if (target != null && target.Rt.gameObject.activeSelf)
+            {
+                target.Back.color = Color.Lerp(new Color(1f, 0.8f, 0.72f), new Color(1f, 0.62f, 0.52f), 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 4));
+                target.Rt.localScale = Vector3.one * (1.06f + 0.03f * Mathf.Sin(Time.unscaledTime * 4));
+            }
+            foreach (var sg in new[] { _dockSign, _hallSign, _marketSign }) if (sg != target) sg.Rt.localScale = Vector3.one;
+            foreach (var sg in _berthSigns) if (sg != target) sg.Rt.localScale = Vector3.one;
+            bool line = target != null && target.Rt.gameObject.activeSelf && _slowFlag.gameObject.activeSelf && !SheetOpen && !ScreenOpen && !ModalOpen && !AnglingOpen;
+            if (line)
+            {
+                var canvas = (RectTransform)transform;
+                Vector2 from = (Vector2)canvas.InverseTransformPoint(_slowFlag.position) + canvas.rect.size * canvas.pivot + new Vector2(0, 56);      // just over the TOO SLOW flag
+                Vector2 to = target.Rt.anchoredPosition + new Vector2(0, -6);
+                float len = Vector2.Distance(from, to);
+                int n = Mathf.Clamp(Mathf.FloorToInt(len / 34), 2, _neckDots.Count);
+                float march = (Time.unscaledTime * 1.6f) % 1f;
+                for (int i = 0; i < _neckDots.Count; i++)
+                {
+                    bool on = i < n; var d = _neckDots[i];
+                    if (d.gameObject.activeSelf != on) d.gameObject.SetActive(on);
+                    if (!on) continue;
+                    float t = (i + march) / n;
+                    d.rectTransform.anchoredPosition = Vector2.Lerp(from, to, t);
+                    d.color = new Color(Ui.Coral.r, Ui.Coral.g, Ui.Coral.b, Mathf.Clamp01(Mathf.Min(t, 1 - t) * 6) * 0.9f);
+                }
+            }
+            else foreach (var d in _neckDots) if (d.gameObject.activeSelf) d.gameObject.SetActive(false);
         }
 
         void UnlockBerth()
@@ -132,6 +173,7 @@ namespace ReelEmpire.Game
             SetSign(_marketSign, view.MarketSign, h.market.ToString(), s.Affordable(h, Stage.Market) > 0, ShowSign(Stage.Market, 0, neck == Stage.Market));
             if (CompactSigns) { _dockSign.Back.color = neck == Stage.Dock ? new Color(1f, 0.86f, 0.8f) : Color.white; _marketSign.Back.color = neck == Stage.Market ? new Color(1f, 0.86f, 0.8f) : Color.white; }
             else { _dockSign.Back.color = _hallSign.Back.color = _marketSign.Back.color = Color.white; }
+            UpdateNeck(weakBerth);
             UpdateWorkSigns();
             // The order board by the market stalls: gold when something is ready to hand over.
             bool orders = s.Unlocked("orders");

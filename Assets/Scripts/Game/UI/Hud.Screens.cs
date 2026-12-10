@@ -208,12 +208,14 @@ namespace ReelEmpire.Game
             var s = S;
             Frame("TODAY");
             float y = 0;
+            // What's ready to take, and the one goal nearest done, before everything else.
+            y = TodayTop(y);
+            if (_todayReady.Count > 0 || _todayGoal) y = Heading(y, "EVERYTHING ELSE");
             // The contract: a few minutes, one decision, a reward that lasts.
             var ct = s.Contract;
-            if (s.Unlocked("contracts"))
+            if (s.Unlocked("contracts") && !(ct != null && s.ContractDone))
             {
                 if (ct == null) y = Entry(y, Ui.Ic("box"), Ui.Dim, "Harbour contract", "The next contract comes in " + Format.Time(s.ContractIn) + ". One at a time: a few minutes, one smart move, a reward that lasts.", null, Ui.Off, null, "SOON");
-                else if (s.ContractDone) y = Entry(y, Ui.Ic("box"), Ui.Ink, "Contract done: " + ct.who, s.ContractRewardText(ct) + ".", "CLAIM", Ui.Green, ClaimContract, null, true);
                 else if (s.ContractOn) y = Entry(y, Ui.Ic("box"), Ui.Ink, "Contract: " + s.ContractText(ct) + "  (" + Format.Money(ct.have) + " / " + Format.Money(ct.need) + ")", s.ContractHint(ct) + "  " + Format.Time(s.ContractLeft) + " left. Pays: " + s.ContractRewardText(ct).Substring(0, 1).ToLowerInvariant() + s.ContractRewardText(ct).Substring(1) + ".", null, Ui.Off, null, "UNDER WAY");
                 else y = Entry(y, Ui.Ic("box"), Ui.Ink, ct.who + ": " + s.ContractText(ct), s.ContractHint(ct) + " Four minutes from when you start. Pays: " + s.ContractRewardText(ct).Substring(0, 1).ToLowerInvariant() + s.ContractRewardText(ct).Substring(1) + ".",
                     "START", Ui.Green, () => { if (S.AcceptContract()) { Sfx.Play("dispatch", 0.8f); Haptics.Medium(); Telemetry.Log("Contract.started", ("Contract.kind", ((ContractKind)S.State.lastContract).ToString())); GameRoot.Instance.Save(); CloseScreen(); } }, null, true);
@@ -223,22 +225,22 @@ namespace ReelEmpire.Game
                     "OPEN", Ui.Blue, () => Open(Page.Charters), null, s.Charter != null);
             // The gift.
             int gi = s.GiftIndex; var gift = Sim.Gifts[gi];
-            y = Entry(y, Ui.Art("star"), Color.white, "Day " + (gi + 1) + " gift: " + gift.Name, s.GiftReady ? "A gift for every day you play: day 7 is 60 gems. Miss a day and nothing is lost." : "Taken. The next one is ready in " + Format.Time(s.GiftIn) + ".",
+            if (!s.GiftReady) y = Entry(y, Ui.Art("star"), Color.white, "Day " + (gi + 1) + " gift: " + gift.Name, s.GiftReady ? "A gift for every day you play: day 7 is 60 gems. Miss a day and nothing is lost." : "Taken. The next one is ready in " + Format.Time(s.GiftIn) + ".",
                 s.GiftReady ? "TAKE IT" : null, Ui.Gold, s.GiftReady ? (Action)(() => { var g = S.ClaimGift(); if (g != null) { Sfx.Play("claim", 0.9f); Toast("Today's gift: " + g.Name); GameRoot.Instance.Save(); ShowToday(); } }) : null, s.GiftReady ? null : "TAKEN", s.GiftReady);
 
             long sHave; int sNeed; s.SeasonProgress(out sHave, out sNeed);
-            if (s.Unlocked("season")) y = Entry(y, Ui.Art("star"), Color.white, Sim.SeasonNames[s.Season] + " season: tier " + s.SeasonTier + " of " + Sim.SeasonTiers,
+            if (s.Unlocked("season") && s.SeasonWaiting == 0) y = Entry(y, Ui.Art("star"), Color.white, Sim.SeasonNames[s.Season] + " season: tier " + s.SeasonTier + " of " + Sim.SeasonTiers,
                 (sNeed > 0 ? sHave + " / " + sNeed + " points to the next tier. " : "Every tier reached. ") + (s.SeasonWaiting > 0 ? s.SeasonWaiting + " reward" + (s.SeasonWaiting > 1 ? "s" : "") + " to take." : "Ends in " + Format.Time(s.SeasonLeft) + "."),
                 "OPEN", Ui.Blue, () => Open(Page.Season), null, s.SeasonWaiting > 0);
-            if (s.Unlocked("orders")) y = Entry(y, Ui.Ic("box"), Ui.Ink, "Orders from the town", s.OrdersReady > 0 ? s.OrdersReady + " ready to hand over." : s.State.orders.Count + " on the board. Filling one pays well.",
+            if (s.Unlocked("orders") && s.OrdersReady == 0) y = Entry(y, Ui.Ic("box"), Ui.Ink, "Orders from the town", s.OrdersReady > 0 ? s.OrdersReady + " ready to hand over." : s.State.orders.Count + " on the board. Filling one pays well.",
                 "OPEN", Ui.Blue, () => Open(Page.Orders), null, s.OrdersReady > 0);
-            if (s.Unlocked("research")) y = Entry(y, Ui.Ic("medal"), Ui.Ink, "Research at the chart room", s.State.notes + (s.State.notes == 1 ? " note" : " notes") + " in hand." + (s.ResearchReady ? " Something can be learned." : ""),
+            if (s.Unlocked("research") && !s.ResearchReady) y = Entry(y, Ui.Ic("medal"), Ui.Ink, "Research at the chart room", s.State.notes + (s.State.notes == 1 ? " note" : " notes") + " in hand." + (s.ResearchReady ? " Something can be learned." : ""),
                 "OPEN", Ui.Blue, () => Open(Page.Research), null, s.ResearchReady);
-            if (s.Unlocked("book")) { var town = s.NextTown; int cw = s.CollectionsWaiting;
+            if (s.Unlocked("book") && s.CollectionsWaiting == 0) { var town = s.NextTown; int cw = s.CollectionsWaiting;
                 y = Entry(y, Ui.Ic("target"), Ui.Ink, "Collections and the town", (cw > 0 ? cw + " collection" + (cw > 1 ? "s" : "") + " done: claim " + (cw > 1 ? "them" : "it") + " for your harbour. " : s.State.collections.Count + " of " + System.Array.FindAll(Sim.Collections, c => s.CollectionShown(c)).Length + " collections done. ") + (town != null ? "Next in town: " + town.Name.ToLowerInvariant() + " after " + town.Orders + " orders (" + s.State.ordersDone + ")." : "The town is all built."),
                     "OPEN", Ui.Blue, () => Open(Page.Collections), null, cw > 0); }
             bool prize = s.DerbyPrizeWaiting >= 0;
-            if (s.Unlocked("derby")) y = Entry(y, Ui.Ic("trophy"), Ui.Ink, "Weekend derby", prize ? "The last derby is over: your prize is waiting." : s.DerbyOn ? "On now: " + s.DerbyScore.ToString("N0") + " points, place " + s.DerbyRankNow + " of 50. Ends in " + Format.Time(s.DerbyLeft) + "." : "Friday to Sunday, every fish landed scores. The next one starts in " + Format.Time(s.DerbyIn) + ".",
+            if (s.Unlocked("derby") && !prize) y = Entry(y, Ui.Ic("trophy"), Ui.Ink, "Weekend derby", prize ? "The last derby is over: your prize is waiting." : s.DerbyOn ? "On now: " + s.DerbyScore.ToString("N0") + " points, place " + s.DerbyRankNow + " of 50. Ends in " + Format.Time(s.DerbyLeft) + "." : "Friday to Sunday, every fish landed scores. The next one starts in " + Format.Time(s.DerbyIn) + ".",
                 "OPEN", Ui.Blue, () => Open(Page.Derby), null, prize || s.DerbyOn);
 
             if (s.Unlocked("voyages")) y = Heading(y, "VOYAGES: send a spare boat out (" + s.State.voyages.Count + " of " + s.VoyageSlots + " away)  ·  " + s.State.grounds.Count + " of " + Sim.Grounds.Length + " grounds charted");
@@ -246,6 +248,7 @@ namespace ReelEmpire.Game
             for (int i = 0; i < s.State.voyages.Count; i++)
             {
                 var v = s.State.voyages[i]; var d = Sim.Voyages[v.kind]; int k = i; double left = s.VoyageLeft(v);
+                if (left <= 0) continue;      // back: up top, under READY TO COLLECT
                 y = Entry(y, Resources.Load<Sprite>("UI/Species/coast_mackerel"), Color.white, d.Name, left > 0 ? "Back in " + Format.Time(left) + ": +" + Format.Money(s.VoyageWorth(v)) + " and " + d.Gems + " gems" : "Back with a full hold: +" + Format.Money(s.VoyageWorth(v)) + " and " + d.Gems + " gems",
                     left > 0 ? null : "UNLOAD", Ui.Green, left > 0 ? null : (Action)(() => { double cash = S.CollectVoyage(k); if (cash > 0) { Sfx.Play("coin", 0.9f); Toast("+" + Format.Money(cash) + "  +" + d.Gems + " gems"); GameRoot.Instance.Save(); ShowToday(); if (S.NewGround != null) ShowGround(S.NewGround); } }), left > 0 ? "AT SEA" : null, left <= 0);
             }
@@ -267,6 +270,7 @@ namespace ReelEmpire.Game
             for (int i = 0; i < Sim.Tasks.Length; i++)
             {
                 var t = Sim.Tasks[i]; int k = i; bool done = s.TaskDone(i), claimed = s.TaskClaimed(i);
+                if (done && !claimed) continue;      // up top
                 y = Entry(y, Ui.Ic("target"), Ui.Ink, t.Text, Format.Money(s.TaskHave(i)) + " / " + Format.Money(t.Need), claimed ? null : "+" + t.Gems + " GEMS", Ui.Green,
                     done && !claimed ? (Action)(() => { if (S.ClaimTask(k)) { Sfx.Play("claim", 0.8f); GameRoot.Instance.Save(); ShowToday(); } }) : null, claimed ? "DONE" : null, done && !claimed);
             }
@@ -431,7 +435,30 @@ namespace ReelEmpire.Game
                 EndList(-y); return;
             }
             y = Entry(y, Ui.Ic("trophy"), Ui.Ink, s.DerbyScore.ToString("N0") + " points  ·  place " + s.DerbyRankNow + " of 50", "Ends in " + Format.Time(s.DerbyLeft) + ".", null, Ui.Off, null, "ON NOW", true);
-            y = Heading(y, Sim.FormatNames[(int)s.DerbyFormatNow].ToUpperInvariant() + ": " + Sim.FormatRules[(int)s.DerbyFormatNow]);
+            // This weekend's rule, then the next reward within reach: the next goal, and the next prize place on the table.
+            double frac = 1 - s.DerbyLeft / (3 * 86400.0);
+            var rivals = new List<long>();
+            for (int i = 0; i < Sim.DerbyRivals; i++) rivals.Add(s.RivalScore(s.DerbyIndex, i, frac));
+            rivals.Sort((a, b) => b.CompareTo(a));
+            y = Entry(y, Ui.Ic("calendar"), Ui.Ink, "This weekend: the " + Sim.FormatNames[(int)s.DerbyFormatNow], Sim.FormatRules[(int)s.DerbyFormatNow], "FISH", Ui.Green, s.Unlocked("angling") ? (Action)(() => { CloseScreen(); OpenAngling(); }) : null, null, false);
+            string nextGoal = null;
+            for (int i = 0; i < Sim.DerbyGoals.Length; i++)
+            {
+                if (s.DerbyGoalDone(i)) continue;
+                long goal = s.DerbyGoal(i);
+                nextGoal = (goal - s.DerbyScore).ToString("N0") + " more points: +" + Sim.DerbyGoalGems[i] + " gems";
+                break;
+            }
+            string nextPlace = null; int rank = s.DerbyRankNow;
+            foreach (int bracket in new[] { 25, 10, 3, 1 })
+            {
+                if (rank <= bracket) continue;
+                long beat = rivals.Count >= bracket ? rivals[bracket - 1] : 0;      // the skipper now at that place
+                nextPlace = (beat - s.DerbyScore + 1).ToString("N0") + " more for the top " + (bracket == 1 ? "spot" : bracket.ToString()) + ": " + Sim.DerbyPrize(bracket) + " gems + " + Sim.DerbyTokens(bracket) + (Sim.DerbyTokens(bracket) == 1 ? " token" : " tokens");
+                break;
+            }
+            if (nextGoal != null || nextPlace != null)
+                y = Entry(y, Ui.Ic("star"), Ui.Ink, "Next reward: " + (nextGoal ?? nextPlace).Split(':')[1].Trim(), (nextGoal != null ? "Goal: " + nextGoal + "." : "") + (nextPlace != null ? (nextGoal != null ? "  Table: " : "Table: ") + nextPlace + "." : ""), null, Ui.Off, null, null, true);
             y = Heading(y, "GOALS");
             for (int i = 0; i < Sim.DerbyGoals.Length; i++)
             {
@@ -442,7 +469,6 @@ namespace ReelEmpire.Game
             }
             y = Heading(y, "THE TABLE  (1st 100 gems + 5 tokens · top 3: 60 + 5 · top 10: 30 + 3 · top 25: 15 + 1 · everyone: 5 + 1)");
             var fair = Ui.Label("Fair", _list, "The other skippers are part of the game, not real players." + (Android ? "" : " For real ones, see the Game Center leaderboard in MORE."), 22, Ui.Dim, TextAnchor.MiddleLeft, false); fair.rectTransform.Band(true, y, 36, 10); y -= 44;
-            double frac = 1 - s.DerbyLeft / (3 * 86400.0);
             var table = new List<KeyValuePair<string, long>>();
             for (int i = 0; i < Sim.DerbyRivals; i++) table.Add(new KeyValuePair<string, long>(Sim.RivalNames[i], s.RivalScore(s.DerbyIndex, i, frac)));
             string me = string.IsNullOrEmpty(s.State.playerName) ? "You" : s.State.playerName + " (you)";
@@ -452,7 +478,7 @@ namespace ReelEmpire.Game
             {
                 bool mine = table[i].Key == me;
                 var row = Ui.ArtImg("Row", _list, "card", mine ? new Color(0.72f, 0.93f, 0.76f) : Ui.Card, 26); row.rectTransform.Band(true, y, 54);
-                var a = Ui.Label("A", row.transform, (i + 1) + ".   " + table[i].Key, 28, Ui.Ink, TextAnchor.MiddleLeft); a.rectTransform.Fill(); a.rectTransform.offsetMin = new Vector2(24, 0);
+                var a = Ui.Label("A", row.transform, (i + 1) + ".   " + table[i].Key + (mine ? "" : "  <size=20><color=#5A6E82>simulated rival</color></size>"), 28, Ui.Ink, TextAnchor.MiddleLeft); a.rectTransform.Fill(); a.rectTransform.offsetMin = new Vector2(24, 0);
                 var b = Ui.Label("B", row.transform, table[i].Value.ToString("N0"), 28, Ui.Ink, TextAnchor.MiddleRight); b.rectTransform.Fill(); b.rectTransform.offsetMax = new Vector2(-24, 0);
                 y -= 60;
             }
@@ -575,22 +601,33 @@ namespace ReelEmpire.Game
             count.rectTransform.Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-44, -140), new Vector2(300, 40));
             var hall = Ui.Button("Hall", p, "TROPHIES" + (trophyPct > 0 ? "  +" + trophyPct + "%" : ""), Ui.Gold, () => OpenHall(null, () => Open(Page.Book)), 24);
             ((RectTransform)hall.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-40, -72), new Vector2(250, 66));
+            // The planner: one fish worth going after now, with the ways to go after it; then the filters.
+            float top = BookFeature(all);
+            top = BookFilters(top);
+            var shown = all.FindAll(sp => BookFilterKeeps(sp));
+            if (_bookFilter == "records") shown.Sort((a, b) => RecordRoom(b).CompareTo(RecordRoom(a)));
+            if (shown.Count == 0)
+            {
+                var none = Ui.Label("None", _list, _bookFilter == "biting" ? "Nothing from this page is biting at this hour or in this weather. Try another time, or Glow Bait." : _bookFilter == "missing" ? "Every fish on this page is in your book." : "Land a fish here to start your records.", 26, Ui.Dim, TextAnchor.MiddleCenter, false);
+                none.rectTransform.Band(true, top - 20, 60, 20);
+                EndList(-top + 100); return;
+            }
             // Tiles, six across.
             const int cols = 6; const float w = 236, hgt = 250;
-            for (int i = 0; i < all.Count; i++)
+            for (int i = 0; i < shown.Count; i++)
             {
-                var sp = all[i]; var e = s.Entry(sp.Id); bool got = e != null;
+                var sp = shown[i]; var e = s.Entry(sp.Id); bool got = e != null;
                 var tile = Ui.ArtImg("Tile", _list, "card", got ? Color.white : new Color(0.93f, 0.88f, 0.78f), 26);
                 { var tsp = sp; tile.raycastTarget = true; tile.gameObject.AddComponent<Button>().onClick.AddListener(() => ShowSpecies(tsp)); }
                 if (s.State.pinned == sp.Id) { var pin = Ui.ArtImg("Pin", tile.transform, "tag", Ui.Coral, 30); pin.rectTransform.Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(6, 10), new Vector2(110, 40)); var pl = Ui.Label("P", pin.transform, "TARGET", 18, Color.white); pl.rectTransform.Fill(); pl.Stroke(1.5f); }
-                tile.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(4 + i % cols * (w + 6), -(i / cols) * (hgt + 6)), new Vector2(w, hgt));
+                tile.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(4 + i % cols * (w + 6), top - (i / cols) * (hgt + 6)), new Vector2(w, hgt));
                 var band = Ui.ArtImg("Band", tile.transform, "well", RarityInk[(int)sp.Rarity], 20); band.rectTransform.Band(true, -10, 34, 12);
                 var rl = Ui.Label("R", band.transform, RarityNames[(int)sp.Rarity], 20, Color.white); rl.rectTransform.Fill();
                 var pic = Ui.Img("Pic", tile.transform, got ? Color.white : new Color(0.086f, 0.196f, 0.31f, 0.35f)); pic.sprite = SpeciesPicture(sp); pic.preserveAspect = true;
                 pic.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -44), new Vector2(124, 124));
                 var n = Ui.Label("N", tile.transform, got ? sp.Name : "???", 26, Ui.Ink); n.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 46), new Vector2(w - 16, 34));
                 n.resizeTextForBestFit = true; n.resizeTextMinSize = 16; n.resizeTextMaxSize = 26;
-                string line = got ? "Best " + e.best.ToString(e.best < 10 ? "0.0" : "0") + " kg  ·  x" + e.count : Sim.BiteText(sp.When);
+                string line = got ? (_bookFilter == "records" ? "Best " + e.best.ToString(e.best < 10 ? "0.0" : "0") + " of " + sp.MaxKg.ToString("0") + " kg" : "Best " + e.best.ToString(e.best < 10 ? "0.0" : "0") + " kg  ·  x" + e.count) : Sim.BiteText(sp.When);
                 if (got && s.CanMount(sp))
                 {
                     string sid = sp.Id; int pct = Mathf.RoundToInt((float)(Sim.TrophyBonus(sp.Rarity) * 100));
@@ -601,7 +638,7 @@ namespace ReelEmpire.Game
                 else if (got && s.Mounted(sp.Id)) line = "Trophy  ·  " + line;
                 var b = Ui.Label("B", tile.transform, line, 20, got ? Ui.Dim : (s.Biting(sp) ? new Color(0.12f, 0.62f, 0.29f) : Ui.Dim), TextAnchor.MiddleCenter, false); b.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 16), new Vector2(w - 12, 28));
             }
-            EndList(((all.Count + cols - 1) / cols) * (hgt + 6));
+            EndList(-top + ((shown.Count + cols - 1) / cols) * (hgt + 6));
         }
 
         void ShowAwards()

@@ -38,17 +38,32 @@ namespace ReelEmpire.Core
 
         /// <summary>What buying <paramref name="n"/> levels does to the whole harbour, in a line: the gain, or what will
         /// hold it back. <paramref name="gain"/> is the share the steady pace rises by.</summary>
-        public string UpgradeVerdict(Stage stage, int berth, int n, out double gain)
+        public string UpgradeVerdict(Stage stage, int berth, int n, out double gain) { string detail; return UpgradeVerdict(stage, berth, n, out gain, out detail); }
+
+        /// <summary>The upgrade sheet's headline: what buying does for the whole harbour's income, in one line ("+8%
+        /// harbour income", "No gain until the porters catch up"), and the reason under it.</summary>
+        public string UpgradeVerdict(Stage stage, int berth, int n, out double gain, out string detail)
         {
             var h = H; double now = RewardRate(h), after = PaceAfter(stage, berth, n);
-            gain = now > 0 ? after / now - 1 : 0;
+            gain = now > 0 ? after / now - 1 : 0; detail = null;
             if (n <= 0) { gain = 0; return null; }
-            if (gain >= 0.005) return "+" + Pct(gain) + " for the whole harbour";
+            if (gain >= 0.005)
+            {
+                string a = Format.Money(now), b = Format.Money(after);
+                bool neck = Bottleneck(h) == stage || stage == Stage.Hall;
+                detail = (a != b ? "Harbour income " + a + "/s ▸ " + b + "/s. " : "") + (neck ? (stage == Stage.Hall ? "The hall sets what each fish is worth." : "This is what holds the harbour back.") : "Every level here lifts what the harbour earns.");
+                return "+" + Pct(gain) + " harbour income";
+            }
             // It does more at its own stage, but something else sets the pace.
             Bump(h, stage, berth, n);
             Stage limit; try { limit = Bottleneck(h); } finally { Bump(h, stage, berth, -n); }
-            if (stage == Stage.Hall) return h.goods == 0 ? "Fresh fish skip the hall: run a line to make this count" : "The hall is keeping up already: more won't add value yet";
-            return "Hardly changes earnings: " + StageName(limit) + " " + (limit == Stage.Berth ? "land" : limit == Stage.Dock ? "carry" : "sell") + " only " + Format.Money(RateOf(h, limit)) + "/s";
+            if (stage == Stage.Hall)
+            {
+                detail = h.goods == 0 ? "Fresh fish skip the hall: run a line to make it count." : "The hall already works everything that comes in.";
+                return h.goods == 0 ? "No gain until a line runs" : "No gain: the hall keeps up";
+            }
+            detail = "It does more here, but " + StageName(limit) + " " + (limit == Stage.Berth ? "land" : limit == Stage.Dock ? "carry" : "sells") + " only " + Format.Money(RateOf(h, limit)) + "/s, and the slowest sets the pace.";
+            return "No gain until " + StageName(limit) + (limit == Stage.Market ? " catches" : " catch") + " up";
         }
 
         static string Pct(double g) { return g >= 10 ? Format.Money(g * 100) + "%" : Math.Round(g * 100, g < 0.1 ? 1 : 0).ToString(System.Globalization.CultureInfo.InvariantCulture) + "%"; }

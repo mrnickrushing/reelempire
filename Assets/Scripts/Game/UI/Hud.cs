@@ -174,13 +174,15 @@ namespace ReelEmpire.Game
             for (int i = 0; i < 4; i++)
             {
                 // Not until the guide has got as far as the chain: before that it would only pull the eye from the step in hand.
-                bool weak = s.State.goalIndex >= 7 && ((Stage)i == neck && i != 0 || i == 2 && h.goods > 0 && hall < s.Flow(h, true) * 0.98);
+                // The boats count too: a fleet that can't keep the porters busy is what holds the harbour back.
+                bool weak = s.State.goalIndex >= 7 && ((Stage)i == neck || i == 2 && h.goods > 0 && hall < s.Flow(h, true) * 0.98);
                 _chainBox[i].color = weak ? Ui.Coral : Color.white;
                 _chainRate[i].color = weak ? Color.white : Ui.Ink;
                 _chainBox[i].rectTransform.localRotation = Quaternion.Euler(0, 0, weak ? Mathf.Sin(Time.unscaledTime * 9) * 5 : 0);
             }
             int slow = -1;
-            for (int i = 1; i < 4; i++) if (_chainBox[i].color == Ui.Coral) { slow = i; break; }
+            for (int i = 0; i < 4; i++) if (_chainBox[i].color == Ui.Coral) { slow = i; break; }
+            _slow = slow;
             if (_slowFlag.gameObject.activeSelf != slow >= 0) _slowFlag.gameObject.SetActive(slow >= 0);
             if (slow >= 0) _slowFlag.anchoredPosition = new Vector2(95 + slow * 190, 172 + Mathf.Abs(Mathf.Sin(Time.unscaledTime * 4)) * 6);
             // The sheet takes the bottom of the screen: the chain steps aside while it is up.

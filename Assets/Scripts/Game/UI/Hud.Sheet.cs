@@ -63,9 +63,9 @@ namespace ReelEmpire.Game
         }
 
         /// <summary>A stat row in the middle column: its name, the figure now and (in green) after the purchase.</summary>
-        void Row(RectTransform col, float y, string name, string now, string next)
+        void Row(RectTransform col, float y, string name, string now, string next, float height = 68)
         {
-            var back = Ui.ArtImg("Row", col, "card", Ui.Card, 26); back.rectTransform.Band(true, y, 68);
+            var back = Ui.ArtImg("Row", col, "card", Ui.Card, 26); back.rectTransform.Band(true, y, height);
             var n = Ui.Label("N", back.transform, name, 26, Ui.Dim, TextAnchor.MiddleLeft, false); n.rectTransform.Fill(); n.rectTransform.offsetMin = new Vector2(20, 0);
             var v = Ui.Label("V", back.transform, now + (next != null && next != now ? "  <color=#1E9E4A>▸ " + next + "</color>" : ""), 30, Ui.Ink, TextAnchor.MiddleRight); v.rectTransform.Fill(); v.rectTransform.offsetMax = new Vector2(-20, 0);
         }
@@ -128,26 +128,41 @@ namespace ReelEmpire.Game
                 if (n <= 0) return null;
                 Bump(h, stage, berth, n); string v = f(); Bump(h, stage, berth, -n); return v;
             };
+            // The headline first: what buying does for the whole harbour, in one line, and why under it.
+            double gain; string detail; string verdict = s.UpgradeVerdict(stage, berth, Math.Max(1, n), out gain, out detail);      // with too little cash: what one level would do
+            bool helps = gain >= 0.005;
             float y = 0;
+            if (stage != Stage.Hall)
+            {
+                var pill = Ui.ArtImg("Headline", mid, "tag", verdict == null ? Ui.Faint : helps ? new Color(0.78f, 0.95f, 0.8f) : new Color(1f, 0.86f, 0.8f), 30);
+                pill.rectTransform.Band(true, 0, 58);
+                var hl = Ui.Label("H", pill.transform, verdict ?? "Not enough cash for a level yet", 32, verdict == null ? Ui.Dim : helps ? new Color(0.1f, 0.5f, 0.24f) : new Color(0.78f, 0.28f, 0.16f), TextAnchor.MiddleLeft);
+                hl.rectTransform.Fill(); hl.rectTransform.offsetMin = new Vector2(20, 4); hl.rectTransform.offsetMax = new Vector2(-12, 0);
+                hl.resizeTextForBestFit = true; hl.resizeTextMinSize = 20; hl.resizeTextMaxSize = 32; hl.horizontalOverflow = HorizontalWrapMode.Wrap; hl.verticalOverflow = VerticalWrapMode.Truncate;
+                var dl = Ui.Label("D", mid, detail ?? "", 20, Ui.Dim, TextAnchor.MiddleLeft, false); dl.rectTransform.Band(true, -60, 38);
+                dl.resizeTextForBestFit = true; dl.resizeTextMinSize = 14; dl.resizeTextMaxSize = 20; dl.rectTransform.offsetMin = new Vector2(12, dl.rectTransform.offsetMin.y);
+                y = -100;
+            }
+            const float R = 60, Step = 64;
             if (stage == Stage.Berth)
             {
-                Row(mid, y, "Catch a trip", Format.Money(s.CatchOf(h, berth) * s.BaitOf(h, berth).Catch), after(() => Format.Money(s.CatchOf(h, berth) * s.BaitOf(h, berth).Catch))); y -= 76;
-                Row(mid, y, "Trip", s.TripOf(h, berth).ToString("0.#") + "s", after(() => s.TripOf(h, berth).ToString("0.#") + "s")); y -= 76;
-                Row(mid, y, "Lands", Format.Money(s.BerthRate(h, berth)) + "/s", after(() => Format.Money(s.BerthRate(h, berth)) + "/s"));
+                Row(mid, y, "Catch a trip", Format.Money(s.CatchOf(h, berth) * s.BaitOf(h, berth).Catch), after(() => Format.Money(s.CatchOf(h, berth) * s.BaitOf(h, berth).Catch)), R); y -= Step;
+                Row(mid, y, "Trip", s.TripOf(h, berth).ToString("0.#") + "s", after(() => s.TripOf(h, berth).ToString("0.#") + "s"), R); y -= Step;
+                Row(mid, y, "Lands", Format.Money(s.BerthRate(h, berth)) + "/s", after(() => Format.Money(s.BerthRate(h, berth)) + "/s"), R);
             }
             else if (stage == Stage.Dock)
             {
                 st.text = s.LimitNote(stage); st.fontSize = 21; st.resizeTextForBestFit = true; st.resizeTextMinSize = 15; st.resizeTextMaxSize = 21; st.verticalOverflow = VerticalWrapMode.Truncate; st.rectTransform.sizeDelta = new Vector2(400, 64); st.verticalOverflow = VerticalWrapMode.Truncate; st.rectTransform.sizeDelta = new Vector2(400, 64);
-                Row(mid, y, "Carries", Format.Money(s.DockRate(h)) + "/s", after(() => Format.Money(s.DockRate(h)) + "/s")); y -= 76;
-                Row(mid, y, "Porters", h.haulers.Count.ToString(), after(() => Content.CrewAt(h.dock).ToString())); y -= 76;
-                Row(mid, y, "The boats land", Format.Money(s.FleetRate(h, true)) + "/s", null);
+                Row(mid, y, "Carries", Format.Money(s.DockRate(h)) + "/s", after(() => Format.Money(s.DockRate(h)) + "/s"), R); y -= Step;
+                Row(mid, y, "Porters", h.haulers.Count.ToString(), after(() => Content.CrewAt(h.dock).ToString()), R); y -= Step;
+                Row(mid, y, "The boats land", Format.Money(s.FleetRate(h, true)) + "/s", null, R);
             }
             else if (stage == Stage.Market)
             {
                 st.text = s.LimitNote(stage); st.fontSize = 21; st.resizeTextForBestFit = true; st.resizeTextMinSize = 15; st.resizeTextMaxSize = 21; st.verticalOverflow = VerticalWrapMode.Truncate; st.rectTransform.sizeDelta = new Vector2(400, 64); st.verticalOverflow = VerticalWrapMode.Truncate; st.rectTransform.sizeDelta = new Vector2(400, 64);
-                Row(mid, y, "Sells", Format.Money(s.MarketRate(h)) + "/s", after(() => Format.Money(s.MarketRate(h)) + "/s")); y -= 76;
-                Row(mid, y, "Trucks", h.trucks.Count.ToString(), after(() => Content.CrewAt(h.market).ToString())); y -= 76;
-                Row(mid, y, "Today's favourite", Content.Goods[s.GoodsOfTheDay].Name + " +50%", null);
+                Row(mid, y, "Sells", Format.Money(s.MarketRate(h)) + "/s", after(() => Format.Money(s.MarketRate(h)) + "/s"), R); y -= Step;
+                Row(mid, y, "Trucks", h.trucks.Count.ToString(), after(() => Content.CrewAt(h.market).ToString()), R); y -= Step;
+                Row(mid, y, "Today's favourite", Content.Goods[s.GoodsOfTheDay].Name + " +50%", null, R);
             }
             else
             {
@@ -181,14 +196,12 @@ namespace ReelEmpire.Game
                 }
             }
 
-            // What the purchase does for the whole harbour, not only this stage.
-            double gain; string verdict = s.UpgradeVerdict(stage, berth, n, out gain);
-            if (verdict != null)
+            // The hall's lines fill the middle: its headline sits over the buy button.
+            if (verdict != null && stage == Stage.Hall)
             {
-                var vl = Ui.Label("Verdict", stage == Stage.Hall ? right : mid, verdict, 24, gain >= 0.005 ? new Color(0.12f, 0.58f, 0.28f) : new Color(0.8f, 0.33f, 0.2f), stage == Stage.Hall ? TextAnchor.MiddleCenter : TextAnchor.MiddleLeft, false);
-                if (stage == Stage.Hall) { vl.rectTransform.anchorMin = new Vector2(0, 0); vl.rectTransform.anchorMax = new Vector2(1, 0); vl.rectTransform.pivot = new Vector2(0.5f, 0); vl.rectTransform.offsetMin = new Vector2(0, 132); vl.rectTransform.offsetMax = new Vector2(0, 196); }
-                else vl.rectTransform.Band(true, -228, 66);
-                vl.resizeTextForBestFit = true; vl.resizeTextMinSize = 16; vl.resizeTextMaxSize = 24;
+                var vl = Ui.Label("Verdict", right, verdict, 30, helps ? new Color(0.1f, 0.5f, 0.24f) : new Color(0.78f, 0.28f, 0.16f), TextAnchor.MiddleCenter);
+                vl.rectTransform.anchorMin = new Vector2(0, 0); vl.rectTransform.anchorMax = new Vector2(1, 0); vl.rectTransform.pivot = new Vector2(0.5f, 0); vl.rectTransform.offsetMin = new Vector2(0, 132); vl.rectTransform.offsetMax = new Vector2(0, 196);
+                vl.resizeTextForBestFit = true; vl.resizeTextMinSize = 18; vl.resizeTextMaxSize = 30;
             }
 
             // Right: the skipper, how many levels, and the button.
