@@ -209,5 +209,9 @@ namespace ReelEmpire.Game
         public void OnPointerDown(PointerEventData e) { Held = true; if (Down != null) Down(); }
         public void OnPointerUp(PointerEventData e) { Held = false; }
         void OnDisable() { Held = false; }
+        // The finger can't be on the screen while the game is in the background (a call, the home screen): no pointer-up
+        // arrives for it, so the line would stay reeled in on the way back.
+        void OnApplicationPause(bool paused) { if (paused) Held = false; }
+        void OnApplicationFocus(bool focus) { if (!focus) Held = false; }
     }
 }

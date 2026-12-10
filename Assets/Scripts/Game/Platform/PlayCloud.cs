@@ -38,6 +38,10 @@ namespace ReelEmpire.Game
         /// <summary>Signed in or out, or the saved game was read and isn't what it was (first read, or another device wrote).</summary>
         public static event Action Changed;
 
+        /// <summary>Play Games has confirmed a write: the saved game's contents as written (CloudBox text). The answer
+        /// carries what was written, so a late one can only ever confirm its own write.</summary>
+        public static event Action<string> Landed;
+
         /// <summary>Call once at launch: starts Play Games and finds out whether the player is signed in.</summary>
         public static void Begin()
         {
@@ -186,6 +190,11 @@ namespace ReelEmpire.Game
         {
             _saving = -1;
             _remote = data ?? "";
+            if (Landed != null)
+            {
+                try { Landed(Decode(_remote)); }
+                catch (Exception e) { Debug.LogWarning("[PlayCloud] written copy unreadable: " + e.Message); }
+            }
             if (_dirty) Flush();
         }
 

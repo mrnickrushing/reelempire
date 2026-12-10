@@ -19,6 +19,7 @@ namespace ReelEmpire.Game
     public static class CloudSave
     {
         const string SaveKey = "reelempire.save", MetaKey = "reelempire.meta", SeenPref = "cloud.seen", PushedPref = "cloud.pushed", FreshPref = "cloud.fresh";
+        const string ErasePref = "cloud.erase";      // Delete account asked for the cloud copy to go (real time), until it has
         const float Every = 60f;
         static float _next;
 
@@ -29,6 +30,7 @@ namespace ReelEmpire.Game
         [DllImport("__Internal")] static extern void CWCloudRemove(string key);
         [DllImport("__Internal")] static extern void CWCloudSync();
         public static bool Available { get { try { return CWCloudAvailable(); } catch (Exception) { return false; } } }
+        const bool LandsAtOnce = true;      // the key-value store takes a write there and then
         static void Commit(string note, bool force = false) { }
 #elif UNITY_ANDROID && !UNITY_EDITOR
         // Android: the same calls on the Google Play Games saved game.
@@ -39,7 +41,8 @@ namespace ReelEmpire.Game
         static void CWCloudSync() { }
         static void Commit(string note, bool force = false) { PlayCloud.Commit(note, force); }
         public static bool Available { get { return PlayCloud.Ready; } }
-        static CloudSave() { PlayCloud.Changed += Recheck; }
+        static CloudSave() { PlayCloud.Changed += Recheck; PlayCloud.Landed += OnLanded; }
+        const bool LandsAtOnce = false;     // Play Games answers later (PlayCloud.Landed)
 #else
         static bool CWCloudAvailable() { return false; }
         static void CWCloudSet(string key, string value) { }
@@ -48,6 +51,7 @@ namespace ReelEmpire.Game
         static void CWCloudSync() { }
         static void Commit(string note, bool force = false) { }
         public static bool Available { get { return false; } }
+        const bool LandsAtOnce = true;
 #endif
 
         /// <summary>This device, as the meta names it.</summary>
@@ -83,6 +87,7 @@ namespace ReelEmpire.Game
         public static void Recheck()
         {
             if (!Available) return;
+            if (ErasePending) { TryErase(); return; }      // the copy being deleted is never offered back
             var meta = Meta();
             if (Step(meta) == CloudStep.Offer && NewerElsewhere != null) NewerElsewhere(meta);
         }
@@ -98,14 +103,14 @@ namespace ReelEmpire.Game
 
         public static CloudMeta Meta()
         {
-            if (!Available) return null;
+            if (!Available || ErasePending) return null;
             return CloudMeta.Parse(CWCloudGet(MetaKey));
         }
 
         /// <summary>The save in iCloud, or null (none, unreadable, or no iCloud). Call at launch.</summary>
         public static GameState Fetch()
         {
-            if (!Available) return null;
+            if (!Available || ErasePending) return null;      // a deleted harbour never comes back from the cloud
             try
             {
                 CWCloudSync();
@@ -126,26 +131,66 @@ namespace ReelEmpire.Game
             if (!Available || s == null) return;
             try
             {
+                if (ErasePending) DropCopy();      // the deletion still owed goes out with this write: the old harbours never stay
                 var meta = Meta();
                 if (Step(meta) == CloudStep.Offer) { NewerElsewhere?.Invoke(meta); return; }
+                var mine = new CloudMeta { SavedAt = s.savedAt, Stars = stars, Device = Me };
                 CWCloudSet(SaveKey, Pack(JsonUtility.ToJson(s)));
-                CWCloudSet(MetaKey, new CloudMeta { SavedAt = s.savedAt, Stars = stars, Device = Me }.ToString());
+                CWCloudSet(MetaKey, mine.ToString());
                 Commit(stars + (stars == 1 ? " star" : " stars"));
-                Seen = s.savedAt;
-                PlayerPrefs.SetString(PushedPref, s.savedAt.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
-                PlayerPrefs.Save();
+                if (LandsAtOnce) Landed(mine, true);       // Play Games confirms later, through OnLanded
             }
             catch (Exception e) { Debug.LogWarning("iCloud save failed: " + e.Message); }
         }
 
-        /// <summary>Removes the save from iCloud (Delete account).</summary>
+        /// <summary>A write of this device's is in the cloud: only now does it count as seen (and as the last upload).</summary>
+        static void Landed(CloudMeta written, bool hasSave)
+        {
+            if (ErasePending && CloudRules.EraseLanded(EraseAskedAt, hasSave, written)) { PlayerPrefs.DeleteKey(ErasePref); PlayerPrefs.Save(); }
+            if (written == null || written.Device != Me) return;
+            double seen = CloudRules.SeenAfter(Seen, written, Me);
+            if (seen != Seen) Seen = seen;
+            PlayerPrefs.SetString(PushedPref, written.SavedAt.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>Android: the saved game as Play Games wrote it.</summary>
+        static void OnLanded(string box)
+        {
+            var d = new System.Collections.Generic.Dictionary<string, string>();
+            CloudBox.Read(box ?? "", d);
+            string meta;
+            d.TryGetValue(MetaKey, out meta);
+            Landed(CloudMeta.Parse(meta), d.ContainsKey(SaveKey));
+        }
+
+        /// <summary>The player deleted their harbours and the cloud hasn't confirmed its copy gone yet (signed out of
+        /// Play Games, offline, or still reading): it is never taken or offered, and goes as soon as it can.</summary>
+        public static bool ErasePending { get { return PlayerPrefs.HasKey(ErasePref); } }
+        static double EraseAskedAt
+        {
+            get { double v; return double.TryParse(PlayerPrefs.GetString(ErasePref, "0"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) ? v : 0; }
+        }
+
+        /// <summary>Removes the save from the cloud (Delete account). Remembered until the cloud confirms it.</summary>
         public static void Erase()
         {
-            if (Available) { CWCloudRemove(SaveKey); CWCloudRemove(MetaKey); Commit("", true); }
             PlayerPrefs.DeleteKey(FreshPref);
             PlayerPrefs.DeleteKey(SeenPref);
             PlayerPrefs.DeleteKey(PushedPref);
+            PlayerPrefs.SetString(ErasePref, Math.Max(1, SaveSystem.Now).ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+            PlayerPrefs.Save();
+            TryErase();
         }
+
+        static void TryErase()
+        {
+            if (!ErasePending || !Available) return;
+            try { DropCopy(); Commit("", true); if (LandsAtOnce) Landed(null, false); }
+            catch (Exception e) { Debug.LogWarning("cloud deletion not sent: " + e.Message); }
+        }
+
+        static void DropCopy() { CWCloudRemove(SaveKey); CWCloudRemove(MetaKey); }
 
         static string Pack(string json)
         {

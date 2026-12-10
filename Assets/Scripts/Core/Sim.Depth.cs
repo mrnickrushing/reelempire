@@ -227,7 +227,7 @@ namespace ReelEmpire.Core
         public static readonly string[] FormatRules =
         {
             "Every fish counts, the rarer the more: 1, 3, 10, 40 and 200 points.",
-            "Each kind of fish counts once this weekend, for 20 times its usual points. Fish every water.",
+            "Each kind of fish counts once this weekend, for 20 times its usual points, and a new personal weight record on a kind already landed for twice. The goals are set by the fish in your water.",
             "Only fish you land by hand count, for three times the points.",
             "Only rare fish or better count, for twice the points.",
             "Every fish counts, and the five festive fish count ten times over.",
@@ -245,8 +245,20 @@ namespace ReelEmpire.Core
         public DerbyFormat DerbyFormatNow { get { return FormatOf(DerbyIndex); } }
         public static double ScaleOf(long derby) { return FormatScale[(int)FormatOf(derby)]; }
 
-        /// <summary>A derby goal's points in this weekend's format.</summary>
-        public long DerbyGoal(int i) { return Math.Max(10, (long)Math.Round(DerbyGoals[i] * ScaleOf(DerbyIndex) / 10) * 10); }
+        /// <summary>A derby goal's points in this weekend's format. A Variety Derby's are set by the kinds the player can
+        /// land here (each counts once): the last goal at four fifths of every kind, so it can be reached from any
+        /// water, the last one included, where there is no next water to add kinds from.</summary>
+        public long DerbyGoal(int i)
+        {
+            double goal = DerbyGoals[i] * ScaleOf(DerbyIndex);
+            if (FormatOf(DerbyIndex) == DerbyFormat.Variety)
+                goal = Math.Min(goal, DerbyGoals[i] / (double)DerbyGoals[DerbyGoals.Length - 1] * VarietyGoalShare * VarietyReach);
+            return Math.Max(10, (long)Math.Round(goal / 10) * 10);
+        }
+
+        public const double VarietyGoalShare = 0.8;
+        /// <summary>What a Variety Derby can bring from this water: every kind that lives here, once.</summary>
+        public long VarietyReach { get { long n = 0; foreach (var sp in Book.In(H.id)) n += DerbyPoints[(int)sp.Rarity] * 20; return n; } }
 
         /// <summary>Points a catch is worth in this derby's format (0: it doesn't count).</summary>
         public long DerbyPointsFor(SpeciesDef sp, bool byHand)
@@ -254,7 +266,7 @@ namespace ReelEmpire.Core
             int basic = DerbyPoints[(int)sp.Rarity];
             switch (DerbyFormatNow)
             {
-                case DerbyFormat.Variety: return State.derbyKinds.Contains(sp.Id) ? 0 : basic * 20;
+                case DerbyFormat.Variety: return State.derbyKinds.Contains(sp.Id) ? 0 : basic * 20;      // repeats: see DerbyCatch
                 case DerbyFormat.HandLine: return byHand ? basic * 3 : 0;
                 case DerbyFormat.BigOnes: return sp.Rarity >= Rarity.Rare ? basic * 2 : 0;
                 case DerbyFormat.Christmas: return IsFestive(sp) ? basic * 10 : basic;
@@ -267,7 +279,11 @@ namespace ReelEmpire.Core
             if (!DerbyOn) return;
             RollDerby();
             long pts = DerbyPointsFor(sp, byHand);
-            if (DerbyFormatNow == DerbyFormat.Variety && !State.derbyKinds.Contains(sp.Id)) State.derbyKinds.Add(sp.Id);
+            if (DerbyFormatNow == DerbyFormat.Variety)
+            {
+                if (pts == 0 && _lastRecord) pts = DerbyPoints[(int)sp.Rarity] * 2;      // a heavier one of a kind already counted
+                if (!State.derbyKinds.Contains(sp.Id)) State.derbyKinds.Add(sp.Id);
+            }
             State.derbyScore += pts;
         }
 

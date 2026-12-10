@@ -64,10 +64,86 @@ namespace ReelEmpire.Core
         public long SeasonIndex { get { return (long)Math.Floor(RealNow() / SeasonLength); } }
         public static int TierNeed(int tier) { return 120 + tier * 30; }     // points to go from this tier to the next
 
+        public static long SeasonAt(double realTime) { return (long)Math.Floor(realTime / SeasonLength); }
+
+        /// <summary>A new season: the one that closed is kept, so tiers earned in it can still be claimed (and a pass
+        /// approved after the rollover still opens its premium track). Anything left in the season before that is paid
+        /// out as it goes, never lost.</summary>
         void RollSeason()
         {
             if (State.seasonIndex == SeasonIndex) return;
+            if (State.seasonIndex >= 0 && State.seasonIndex < SeasonIndex)
+            {
+                PayLastSeasonLeft();
+                State.lastSeasonIndex = State.seasonIndex; State.lastSeasonPoints = State.seasonPoints;
+                State.lastSeasonFree = State.seasonFree; State.lastSeasonPaid = State.seasonPaid;
+                State.lastSeasonPremium = State.seasonPremiumIndex == State.seasonIndex;
+            }
             State.seasonIndex = SeasonIndex; State.seasonPoints = 0; State.seasonFree = 0; State.seasonPaid = 0;
+        }
+
+        static int TierOf(long points)
+        {
+            int t = 0; long left = points;
+            while (t < SeasonTiers && left >= TierNeed(t)) { left -= TierNeed(t); t++; }
+            return t;
+        }
+
+        // ---- the season just closed: what was earned in it and not yet taken ----
+
+        public bool LastSeasonOpen { get { RollSeason(); return State.lastSeasonIndex >= 0 && LastSeasonWaiting > 0; } }
+        public int LastSeasonTier { get { return State.lastSeasonIndex < 0 ? 0 : TierOf(State.lastSeasonPoints); } }
+        public bool LastSeasonPremium { get { RollSeason(); return State.lastSeasonPremium; } }
+        int LastSeasonTheme { get { int n = SeasonThemes.Length; return (int)(((State.lastSeasonIndex % n) + n) % n); } }
+        public bool LastSeasonClaimed(int tier, bool premium) { return ((premium ? State.lastSeasonPaid : State.lastSeasonFree) & (1 << tier)) != 0; }
+        public bool LastSeasonCanClaim(int tier, bool premium)
+        {
+            RollSeason();
+            return State.lastSeasonIndex >= 0 && tier >= 0 && tier < LastSeasonTier && !LastSeasonClaimed(tier, premium) && (!premium || State.lastSeasonPremium);
+        }
+        public SeasonReward LastSeasonRewardFor(int tier, bool premium) { return SeasonRewardFor(tier, premium, LastSeasonTheme); }
+        public SeasonReward ClaimLastSeason(int tier, bool premium)
+        {
+            if (!LastSeasonCanClaim(tier, premium)) return null;
+            var r = LastSeasonRewardFor(tier, premium);
+            if (premium) State.lastSeasonPaid |= 1 << tier; else State.lastSeasonFree |= 1 << tier;
+            Give(r);
+            Touch();
+            return r;
+        }
+        /// <summary>Takes everything the closed season still owes. Returns how many rewards were taken.</summary>
+        public int ClaimLastSeasonAll()
+        {
+            int n = 0;
+            for (int t = 0; t < LastSeasonTier; t++)
+            {
+                if (ClaimLastSeason(t, false) != null) n++;
+                if (ClaimLastSeason(t, true) != null) n++;
+            }
+            return n;
+        }
+
+        public int LastSeasonWaiting
+        {
+            get
+            {
+                if (State.lastSeasonIndex < 0) return 0;
+                int n = 0, top = LastSeasonTier;
+                for (int t = 0; t < top; t++) { if (!LastSeasonClaimed(t, false)) n++; if (State.lastSeasonPremium && !LastSeasonClaimed(t, true)) n++; }
+                return n;
+            }
+        }
+
+        /// <summary>The kept season is about to be replaced by a newer one: whatever it still owes is paid now.</summary>
+        void PayLastSeasonLeft()
+        {
+            if (State.lastSeasonIndex < 0) return;
+            int top = LastSeasonTier;
+            for (int t = 0; t < top; t++)
+            {
+                if (!LastSeasonClaimed(t, false)) { State.lastSeasonFree |= 1 << t; Give(LastSeasonRewardFor(t, false)); }
+                if (State.lastSeasonPremium && !LastSeasonClaimed(t, true)) { State.lastSeasonPaid |= 1 << t; Give(LastSeasonRewardFor(t, true)); }
+            }
         }
 
         /// <summary>Season points come from playing: a level bought, a new species, a task, a voyage, a derby milestone.</summary>
@@ -129,13 +205,14 @@ namespace ReelEmpire.Core
         void Give(SeasonReward r)
         {
             State.gems += r.Gems;
-            if (r.WarpHours > 0) Pay(H, Math.Max(IdleRate(H) / (Boosted ? BoostMult : 1), FullRate(H) * 0.25) * r.WarpHours * 3600);
+            if (r.WarpHours > 0) Pay(H, EarningsFor(r.WarpHours));
             if (r.BoostHours > 0) State.boostUntil = Math.Max(State.boostUntil, RealNow()) + r.BoostHours * 3600;
             if (r.Chest) { State.gems += ChestGems; OpenChest(true); }
             if (!string.IsNullOrEmpty(r.Cosmetic) && !State.cosmetics.Contains(r.Cosmetic)) { State.cosmetics.Add(r.Cosmetic); UseCosmetic(r.Cosmetic); }
         }
 
-        public int SeasonWaiting { get { int n = 0; for (int t = 0; t < SeasonTier; t++) { if (SeasonCanClaim(t, false)) n++; if (SeasonCanClaim(t, true)) n++; } return n; } }
+        public int SeasonWaiting { get { int n = LastSeasonWaitingNow; for (int t = 0; t < SeasonTier; t++) { if (SeasonCanClaim(t, false)) n++; if (SeasonCanClaim(t, true)) n++; } return n; } }
+        int LastSeasonWaitingNow { get { RollSeason(); return LastSeasonWaiting; } }
 
         // ---- the weekend derby ----
 
@@ -170,6 +247,8 @@ namespace ReelEmpire.Core
         {
             uint h = Hash(derby * 131 + rival * 7919 + 17);
             double final = 300 * Math.Pow(180, (h % 10000) / 10000.0) * ScaleOf(derby);
+            // In a Variety Derby the field fishes the same water as the player, so nobody can pass every kind there once.
+            if (FormatOf(derby) == DerbyFormat.Variety) final = VarietyReach * (0.1 + 0.95 * Math.Pow((h % 10000) / 10000.0, 1.5));
             double pace = 0.7 + (h >> 16) % 100 / 100.0 * 0.8;
             return (long)(final * Math.Pow(Math.Max(0, Math.Min(1, fraction)), pace));
         }

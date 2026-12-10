@@ -47,6 +47,15 @@ namespace ReelEmpire.Core
             return true;
         }
 
+        /// <summary>The welcome-back payout doubled for a watched advert, once.</summary>
+        public bool ClaimAwayByAd(long claim)
+        {
+            if (!AdOffered(AdReward.Double) || claim != State.awayClaim || State.awayOwed <= 0) return false;
+            ClaimAway(claim, 2);
+            CountAd();
+            return true;
+        }
+
         /// <summary>A Tide Boost for a watched advert. False if it wasn't on offer.</summary>
         public bool BoostByAd()
         {

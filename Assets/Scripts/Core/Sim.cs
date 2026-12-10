@@ -100,7 +100,8 @@ namespace ReelEmpire.Core
             if (h.goods > 0 && h.raw > 0)
             {
                 double n = Math.Min(h.raw, HallRate(h) * dt * SpeedMult(h));
-                h.raw -= n; h.done += n; h.doneValue += n * GoodsValue(h, h.goods);
+                var by = DoneBy(h);
+                h.raw -= n; h.done += n; h.doneValue += n * GoodsValue(h, h.goods); by[h.goods] += n;
             }
 
             // Trucks: load at the hall, sell at the market (halfway), come back.
@@ -117,6 +118,8 @@ namespace ReelEmpire.Core
                 {
                     c.turned = true;
                     double cash = c.value * IncomeMult(h) * (SkillRunning("price") ? 2 : 1);
+                    // Orders count what this truck carried, product by product, once it is sold.
+                    if (c.cargo != null) { for (int k = 0; k < c.cargo.Count; k++) if (c.cargo[k] > 0) OrderSold(h, k, c.cargo[k]); c.cargo.Clear(); }
                     c.load = 0; c.value = 0;
                     Pay(h, cash);
                     if (cash > 0) { State.sales++; Sold?.Invoke(cash); }
@@ -128,18 +131,36 @@ namespace ReelEmpire.Core
         void LoadTruck(HarbourState h, Carrier c, double cap)
         {
             c.busy = true; c.t = 0; c.turned = false; c.load = 0; c.value = 0;
-            // Worked fish first; fresh fish only beyond what the hall will get to before the truck is back.
+            if (c.cargo == null) c.cargo = new List<double>();
+            c.cargo.Clear(); for (int k = 0; k < Content.Goods.Length; k++) c.cargo.Add(0);
+            // Worked fish first, each product in its share; fresh fish only beyond what the hall will get to before the truck is back.
             double take = Math.Min(cap, h.done);
             if (take > 0)
             {
-                double v = h.doneValue * (take / h.done);
+                double f = take / h.done, v = h.doneValue * f;
+                var by = DoneBy(h);
+                for (int k = 0; k < by.Count; k++) { double u = by[k] * f; by[k] -= u; c.cargo[k] += u; }
                 h.done -= take; h.doneValue -= v; c.load += take; c.value += v;
-                OrderSold(h, h.goods, take);
-                if (h.done < 1e-9) { h.done = 0; h.doneValue = 0; }
+                if (h.done < 1e-9) { h.done = 0; h.doneValue = 0; for (int k = 0; k < by.Count; k++) by[k] = 0; }
             }
             double spare = h.goods > 0 ? h.raw - HallRate(h) * Content.TruckRound : h.raw;
             double fresh = Math.Min(cap - c.load, Math.Max(0, spare));
-            if (fresh > 0) { h.raw -= fresh; c.load += fresh; c.value += fresh * GoodsValue(h, 0); OrderSold(h, 0, fresh); }
+            if (fresh > 0) { h.raw -= fresh; c.load += fresh; c.value += fresh * GoodsValue(h, 0); c.cargo[0] += fresh; }
+        }
+
+        /// <summary>The finished fish by product. A save from before products were kept apart has them all under the
+        /// line running now (what it would have counted them as).</summary>
+        List<double> DoneBy(HarbourState h)
+        {
+            if (h.doneBy == null) h.doneBy = new List<double>();
+            while (h.doneBy.Count < Content.Goods.Length) h.doneBy.Add(0);
+            double sum = 0; foreach (var u in h.doneBy) sum += u;
+            if (h.done > 1e-9 && Math.Abs(sum - h.done) > 1e-6 * Math.Max(1, h.done))
+            {
+                for (int k = 0; k < h.doneBy.Count; k++) h.doneBy[k] = 0;
+                h.doneBy[Math.Max(0, Math.Min(h.goods, h.doneBy.Count - 1))] = h.done;
+            }
+            return h.doneBy;
         }
 
         /// <summary>What a truck could take right now.</summary>

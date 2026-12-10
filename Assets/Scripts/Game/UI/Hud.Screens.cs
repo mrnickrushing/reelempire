@@ -80,7 +80,8 @@ namespace ReelEmpire.Game
             }
             // Christmas: a card once a day while the season is on, when nothing else is on screen.
             if (s.ChristmasWelcomeDue && !ModalOpen && _toast == null && !SheetOpen && !AnglingOpen) { ChristmasWelcome(); return; }
-            if (s.StarterOfferDue && !SheetOpen) OfferStarter();
+            // Never over a cast or a fight (a card there takes the finger off the line), nor over another card.
+            if (s.StarterOfferDue && !SheetOpen && !AnglingOpen && !ModalOpen) OfferStarter();
         }
 
         public bool ScreenOpen { get { return _screen != Page.None; } }
@@ -229,7 +230,7 @@ namespace ReelEmpire.Game
             for (int i = 0; i < s.State.voyages.Count; i++)
             {
                 var v = s.State.voyages[i]; var d = Sim.Voyages[v.kind]; int k = i; double left = s.VoyageLeft(v);
-                y = Entry(y, Resources.Load<Sprite>("UI/Species/coast_mackerel"), Color.white, d.Name, left > 0 ? "Back in " + Format.Time(left) : "Back with a full hold: +" + Format.Money(s.VoyageCash(d)) + " and " + d.Gems + " gems",
+                y = Entry(y, Resources.Load<Sprite>("UI/Species/coast_mackerel"), Color.white, d.Name, left > 0 ? "Back in " + Format.Time(left) + ": +" + Format.Money(s.VoyageWorth(v)) + " and " + d.Gems + " gems" : "Back with a full hold: +" + Format.Money(s.VoyageWorth(v)) + " and " + d.Gems + " gems",
                     left > 0 ? null : "UNLOAD", Ui.Green, left > 0 ? null : (Action)(() => { double cash = S.CollectVoyage(k); if (cash > 0) { Sfx.Play("coin", 0.9f); Toast("+" + Format.Money(cash) + "  +" + d.Gems + " gems"); GameRoot.Instance.Save(); ShowToday(); if (S.NewGround != null) ShowGround(S.NewGround); } }), left > 0 ? "AT SEA" : null, left <= 0);
             }
             // The second slot, shown where it would be, for someone who hasn't got it.
@@ -355,6 +356,15 @@ namespace ReelEmpire.Game
             y = Entry(y, Ui.Art("star"), Color.white, Sim.SeasonNames[s.Season] + " season  ·  tier " + s.SeasonTier + " of " + Sim.SeasonTiers + (need > 0 ? "  ·  " + have + " / " + need + " points" : ""),
                 "Points come from playing: every level bought, new species, daily tasks, voyages and derby goals. Ends in " + Format.Time(s.SeasonLeft) + ".",
                 s.SeasonPremium ? null : "PASS  " + Store.Price(prem), Ui.Green, s.SeasonPremium ? null : (Action)(() => Store.Buy(prem, (ok, msg) => { Toast(msg); if (ok) Sfx.Play("confirm"); if (_screen == Page.Season) ShowSeason(); })), s.SeasonPremium ? "PREMIUM" : null, s.SeasonPremium);
+            // Rewards reached in the season just closed and not yet taken (or a pass approved after it closed) stay here
+            // until the next season closes, when they are paid by themselves.
+            if (s.LastSeasonOpen)
+            {
+                int waiting = s.LastSeasonWaiting;
+                y = Entry(y, Ui.Art("star"), Color.white, "Last season: " + waiting + (waiting == 1 ? " reward" : " rewards") + " still to take",
+                    "Tier " + s.LastSeasonTier + " reached" + (s.LastSeasonPremium ? ", with the pass" : "") + ". Anything left is paid by itself when this season ends.",
+                    "TAKE ALL", Ui.Green, () => { int n = S.ClaimLastSeasonAll(); if (n > 0) { Sfx.Play("claim", 0.8f); Toast("Last season: " + n + (n == 1 ? " reward" : " rewards") + " taken"); GameRoot.Instance.Save(); } ShowSeason(); }, null, true);
+            }
             if (!s.SeasonPremium) { var note = Ui.Label("N", _list, "The Season Pass adds the premium reward on every tier of this season, including the tiers you've already reached.", 24, Ui.Dim, TextAnchor.MiddleLeft, false); note.rectTransform.Band(true, y, 40, 10); y -= 48; }
             int tier = s.SeasonTier;
             for (int t = 0; t < Sim.SeasonTiers; t++)
@@ -496,8 +506,19 @@ namespace ReelEmpire.Game
         void AskSailOn()
         {
             var s = S; var next = s.NextHarbour; if (next == null) return; int gain = s.RenownWaiting;
+            // What stays undone here, said plainly: the fish still to find (a hand line still reaches them) and orders to hand over first.
+            var missing = s.MissingHere; int ready = s.OrdersReadyHere; string left = "";
+            if (missing.Count > 0)
+            {
+                var names = new List<string>(); foreach (var sp in missing) { if (names.Count == 4) break; names.Add(sp.Name); }
+                left += "\n\nNot in your book yet: " + string.Join(", ", names) + (missing.Count > 4 ? " and " + (missing.Count - 4) + " more" : "")
+                    + ". Its docks stop, but these still take a hand line now and then (pin one as your target in the BOOK for better odds).";
+            }
+            int out_ = s.VoyagesOutHere;
+            if (out_ > 0) left += "\n\n" + (out_ == 1 ? "A boat is still out on a voyage: it comes home to " : out_ + " boats are still out on voyages: they come home to ") + next.Name + " and are paid in its money, at its starting pace. Collect them here first for what they were quoted.";
+            if (ready > 0) left += "\n\n" + (ready == 1 ? "An order here is finished: hand it over first, or its reward stays behind." : ready + " orders here are finished: hand them over first, or their rewards stay behind.");
             Confirm("SAIL ON?", s.Def.Name + " stays behind for good: its docks, boats and cash stop earning.\n\n"
-                + next.Name + " starts from one jetty, worth far more. +" + gain + " renown (+" + Mathf.RoundToInt(gain * (float)Sim.RenownEach * 100) + "% income). Gems, crew, the book and research come with you.",
+                + next.Name + " starts from one jetty, worth far more. +" + gain + " renown (+" + Mathf.RoundToInt(gain * (float)Sim.RenownEach * 100) + "% income). Gems, crew, the book and research come with you." + left,
                 "SAIL ON", Ui.Green, () =>
                 {
                     if (!S.OpenNextHarbour()) return;
@@ -671,6 +692,8 @@ namespace ReelEmpire.Game
             y = Entry(y, Ui.Ic("lock"), Ui.Ink, "Privacy policy", "What the game keeps and what it never does.", "READ", Ui.Blue, () => Application.OpenURL(PrivacyUrl));
             y = Entry(y, Ui.Ic("bell"), Ui.Ink, "Help and support", "Questions, problems, a purchase that went wrong.", "OPEN", Ui.Blue, () => Application.OpenURL(SupportUrl));
             y = Entry(y, Ui.Ic("medal"), Ui.Ink, "Credits", "The free models, fonts, icons and sounds this game is built with.", "SHOW", Ui.Blue, ShowCredits);
+            if (CloudSave.ErasePending)
+                y = Entry(y, Ui.Ic("globe"), Ui.Ink, "Cloud copy still to delete", Android ? "Your old harbours leave your Google Play Games save as soon as Play Games is signed in. They won't be offered back." : "Your old harbours leave iCloud as soon as iCloud is reachable. They won't be offered back.", null, Ui.Off, null, "WAITING");
             y = Entry(y, Ui.Ic("trash"), Ui.Ink, "Delete account and start over", Android ? "Erases every harbour on this device and in your Google Play Games save. Purchases made once can be restored." : "Erases every harbour on this device and in your iCloud, and signs you out. Purchases made once can be restored.", "DELETE", Ui.Coral, AskDelete);
             var v = Ui.Label("V", _list, "Reel Empire: Idle Tycoon  " + Application.version + "  ·  Rushing Technologies", 24, Ui.Dim, TextAnchor.MiddleCenter, false); v.rectTransform.Band(true, y, 50);
             EndList(-y + 60);
@@ -694,6 +717,8 @@ namespace ReelEmpire.Game
                     AppleAccount.SignOut(); Telemetry.Forget(); GameCenter.Forget();
                     _screen = Page.None;
                     GameRoot.Instance.Restart();
+                    if (CloudSave.ErasePending && Hud.Instance != null)
+                        Hud.Instance.Toast(Android ? "Deleted on this device. Your Google Play Games copy goes as soon as Play Games is signed in." : "Deleted on this device. Your iCloud copy goes as soon as iCloud is back.");
                 });
         }
 

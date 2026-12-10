@@ -131,7 +131,7 @@ namespace ReelEmpire.Game
             S.Changed += OnChanged; S.Mended += OnMended; S.Caught += OnCaught; S.Sold += OnSold; S.MilestoneReached += OnMilestone; S.BonusAppeared += OnBonus;
             _shownCash = H.cash;
             OnChanged();
-            if (GameRoot.Instance.AwaySeconds > 0) OfferAway();
+            if (GameRoot.Instance.AwaySeconds > 0 || S.AwayOwed > 0) OfferAway();      // owed and not collected before the game closed: shown again
             BuildTutorial();
             OfferCloud();
         }
@@ -297,16 +297,22 @@ namespace ReelEmpire.Game
 
         void OnMended(int berth) { Toast("The Boat Shed mended the " + Content.Berths[berth].Boat + " by itself"); }
         public bool ModalOpen { get { return _modal != null && _modal.childCount > 0; } }
+        RectTransform _awayCard;      // the welcome-back card while it is up
 
         /// <summary>The welcome-back card: what the harbour made while the app was closed.</summary>
         public void OfferAway()
         {
+            // The payout is fixed now and kept in the save until collected (Sim.NoteAway): closing the game with this
+            // card open, or an autosave while it is up, loses nothing.
             double secs = GameRoot.Instance.AwaySeconds;
-            double got = S.AwayEarnings(secs);
-            if (got <= 0) { S.CollectAway(secs); GameRoot.Instance.ClearAway(); return; }
+            GameRoot.Instance.ClearAway();
             int missed = S.WelcomeHome(secs);
-            var card = Card(860, 600, missed > 0 ? "WE MISSED YOU!" : "WELCOME BACK");
-            var a = Ui.Label("A", card, "Your crews kept working for " + Format.Time(Math.Min(secs, S.AwayCap)) + (secs > S.AwayCap ? " (the docks were full after that)" : "") + (missed > 0 ? ".\nHere are " + missed + " gems to get going again." : ""), 30, Ui.Dim, TextAnchor.UpperCenter, false);
+            double got = S.NoteAway(secs);
+            GameRoot.Instance.Save();
+            if (got <= 0) { if (missed > 0) Toast("Welcome back! " + missed + " gems to get going again."); return; }
+            long claim = S.AwayClaim; double span = S.AwayOwedSeconds;
+            var card = Card(860, 600, missed > 0 ? "WE MISSED YOU!" : "WELCOME BACK"); _awayCard = card;
+            var a = Ui.Label("A", card, "Your crews kept working for " + Format.Time(span) + (secs > S.AwayCap ? " (the docks were full after that)" : "") + (missed > 0 ? ".\nHere are " + missed + " gems to get going again." : ""), 30, Ui.Dim, TextAnchor.UpperCenter, false);
             a.rectTransform.Band(true, -90, 110, 60);
             var rays = Ui.ArtImg("Rays", card, "rays", new Color(1f, 0.77f, 0.2f, 0.5f), 0); rays.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-220, 20), new Vector2(300, 300));
             var coin = Ui.ArtImg("Coin", card, "coin", Color.white, 0); coin.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-220, 20), new Vector2(130, 134));
@@ -315,7 +321,8 @@ namespace ReelEmpire.Game
             if (buys != null) { var af = Ui.Label("Af", card, buys, 30, new Color(0.12f, 0.62f, 0.29f)); af.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 178), new Vector2(780, 40)); }
             var b = Ui.Button("Collect", card, "COLLECT", Ui.Blue, () =>
             {
-                S.CollectAway(secs); GameRoot.Instance.ClearAway(); CloseCard(); Sfx.Play("coin", 0.8f); CoinBurst(8); GameRoot.Instance.Save();
+                if (S.ClaimAway(claim) <= 0) { CloseCard(); return; }
+                _awayCard = null; CloseCard(); Sfx.Play("coin", 0.8f); CoinBurst(8); GameRoot.Instance.Save();
                 Reminders.AskOnce();        // the first time the harbour has earned by itself is the moment a reminder makes sense
             }, 44);
             bool free = S.DoubleFree;
@@ -329,14 +336,14 @@ namespace ReelEmpire.Game
                     Ads.Show(ok =>
                     {
                         if (!ok) { Toast("The ad wasn't finished: collect, or try again."); return; }
-                        if (!S.CollectAwayByAd(secs)) return;
-                        GameRoot.Instance.ClearAway(); CloseCard(); Sfx.Play("star", 0.9f); Haptics.Success(); CoinBurst(16); Toast("Doubled: +" + Format.Money(got * 2)); GameRoot.Instance.Save();
+                        if (!S.ClaimAwayByAd(claim)) return;
+                        _awayCard = null; CloseCard(); Sfx.Play("star", 0.9f); Haptics.Success(); CoinBurst(16); Toast("Doubled: +" + Format.Money(got * 2)); GameRoot.Instance.Save();
                         Reminders.AskOnce();
                     });
                     return;
                 }
-                if (!S.CollectAwayDoubled(secs)) { Sfx.Play("error", 0.5f); Toast("Watch an ad to double"); return; }
-                GameRoot.Instance.ClearAway(); CloseCard(); Sfx.Play("star", 0.9f); Haptics.Success(); CoinBurst(16); Toast("Doubled: +" + Format.Money(got * 2)); GameRoot.Instance.Save();
+                if (!S.ClaimAwayDoubled(claim)) { Sfx.Play("error", 0.5f); Toast("Watch an ad to double"); return; }
+                _awayCard = null; CloseCard(); Sfx.Play("star", 0.9f); Haptics.Success(); CoinBurst(16); Toast("Doubled: +" + Format.Money(got * 2)); GameRoot.Instance.Save();
                 Reminders.AskOnce();
             }, 44);
             ((RectTransform)d.transform).Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(205, 44), new Vector2(380, 124));

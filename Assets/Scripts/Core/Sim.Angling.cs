@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace ReelEmpire.Core
 {
@@ -107,6 +108,7 @@ namespace ReelEmpire.Core
             if (Focused(H, "collect")) quality += 0.15;       // a collecting harbour knows where the good fish lie
             quality = Math.Max(0, Math.Min(1, quality));
             var festive = FestiveBite(true); if (festive != null) return festive;
+            var stray = OldWaterBite(); if (stray != null) return stray;
             int roll = (int)(Roll() * 1000), r = 0, acc = 0;
             for (; r < HandPoor.Length - 1; r++) { acc += (int)Math.Round(HandPoor[r] + (HandBest[r] - HandPoor[r]) * quality); if (roll < acc) break; }
             var all = Book.In(H.id);
@@ -116,6 +118,35 @@ namespace ReelEmpire.Core
                 if (pool.Count > 0) return pool[(int)(Roll() * pool.Count)];
             }
             return all[0];
+        }
+
+        /// <summary>A cast now and then that brings a fish still missing from a water sailed from (its harbour earns no
+        /// more, but its fish still take a hand line), and much more often when that fish is the target in the book.
+        /// So sailing on never shuts a page of the book for good.</summary>
+        public const double OldWaterChance = 0.12, OldWaterTargetChance = 0.35;
+        static readonly double[] OldWaterTake = { 1, 0.7, 0.4, 0.2, 0.1 };       // by rarity: a stray Legendary stays rare
+
+        /// <summary>The species still missing from waters sailed from, biting now.</summary>
+        public List<SpeciesDef> OldWaterMissing()
+        {
+            var list = new List<SpeciesDef>();
+            for (int i = 0; i < State.harbours.Count; i++)
+            {
+                if (i == State.at) continue;
+                foreach (var sp in Book.In(State.harbours[i].id)) if (Entry(sp.Id) == null) list.Add(sp);
+            }
+            return list;
+        }
+
+        SpeciesDef OldWaterBite()
+        {
+            var missing = OldWaterMissing().FindAll(Biting);
+            if (missing.Count == 0) return null;
+            var target = Pinned;
+            if (target != null && missing.Contains(target)) return Roll() < OldWaterTargetChance ? target : null;
+            if (Roll() >= OldWaterChance) return null;
+            var sp = missing[(int)(Roll() * missing.Count)];
+            return Roll() < OldWaterTake[(int)sp.Rarity] ? sp : null;
         }
 
         /// <summary>A seed for the fight, so the fish behaves the same however fast the screen draws.</summary>

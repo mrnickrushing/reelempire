@@ -141,7 +141,12 @@ namespace ReelEmpire.Core
             int want = sp.When != Bite.Any && !p.BitingNow ? 3 : sp.Rarity >= Rarity.Epic ? 4 : sp.Rarity >= Rarity.Rare ? 2 : 0;
             p.Bait = want == 0 ? "Any bait (Worms bring the most)" : Baits[want].Name;
             if (!p.Open) { p.Next = "It lives at " + def.Name + ", further on: sail on from the harbour's name."; return p; }
-            if (!p.Here) { p.Next = "It lived at " + def.Name + ", left behind: it can't be caught now."; return p; }
+            if (!p.Here)
+            {
+                p.Next = p.BitingNow ? "Its water is behind you, but it still takes a hand line: fish by hand (FISH). Pinned as your target, it comes far more often."
+                    : "Its water is behind you, but it still takes a hand line when it bites (" + p.When.ToLowerInvariant() + "). Pin it and fish by hand.";
+                return p;
+            }
             var h = H;
             if (want > 0)
             {
@@ -182,13 +187,13 @@ namespace ReelEmpire.Core
             {
                 case "reelempire.ledger":
                 {
-                    double pace = 0; foreach (var hh in State.harbours) pace += RewardRate(hh);
+                    double pace = RewardRate(h);      // only the water on screen earns: those sailed from are still
                     if (Owns(product)) pace /= 2;
                     return pace > 0 ? "At your pace now: +" + Format.Money(pace * 60) + " a minute, +" + Format.Money(pace * 3600) + " an hour." : null;
                 }
                 case "reelempire.nightcrew":
                 {
-                    double idle = 0; foreach (var hh in State.harbours) idle += IdleRate(hh);
+                    double idle = IdleRate(h) / (Boosted ? BoostMult : 1);      // the water on screen, at its steady pace
                     double extra = idle * 4 * 3600;
                     return "Away limit " + Format.Time(AwayCap) + " ▸ " + Format.Time(AwayCap + (Owns(product) ? 0 : 4 * 3600)) + (extra > 0 ? ": up to +" + Format.Money(extra) + " more each night" : "") + ", and every DOUBLE on the welcome-back card is free.";
                 }

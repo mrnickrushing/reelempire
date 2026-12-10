@@ -4,7 +4,11 @@ using System.Collections.Generic;
 namespace ReelEmpire.Core
 {
     [Serializable]
-    public sealed class Voyage { public int kind; public double doneAt; }
+    public sealed class Voyage
+    {
+        public int kind; public double doneAt;
+        public double cash = -1; public string harbour = "";      // what it was quoted when it set out, and from where (-1: an older voyage)
+    }
 
     public sealed class VoyageDef { public string Name, Blurb; public double Seconds, CashHours; public int Gems; }
     public sealed class GiftDef { public string Name; public int Gems; public double WarpHours; }
@@ -43,7 +47,7 @@ namespace ReelEmpire.Core
             int i = GiftIndex;
             var g = Gifts[i];
             State.gems += g.Gems;
-            if (g.WarpHours > 0) Pay(H, Math.Max(IdleRate(H) / (Boosted ? BoostMult : 1), FullRate(H) * 0.25) * g.WarpHours * 3600);
+            if (g.WarpHours > 0) Pay(H, EarningsFor(g.WarpHours));
             if (Unlocked("wear")) AddWrenches(2);        // two wrenches with every day's gift
             State.giftStreak = i + 1; State.giftDay = Today;
             Touch();
@@ -97,7 +101,7 @@ namespace ReelEmpire.Core
         public bool StartVoyage(int kind)
         {
             if (kind < 0 || kind >= Voyages.Length || State.voyages.Count >= VoyageSlots) return false;
-            State.voyages.Add(new Voyage { kind = kind, doneAt = RealNow() + VoyageSeconds(Voyages[kind]) });
+            State.voyages.Add(new Voyage { kind = kind, doneAt = RealNow() + VoyageSeconds(Voyages[kind]), cash = VoyageCash(Voyages[kind]), harbour = H.id });
             Touch();
             return true;
         }
@@ -106,14 +110,26 @@ namespace ReelEmpire.Core
         public double CollectVoyage(int index)
         {
             if (index < 0 || index >= State.voyages.Count || VoyageLeft(State.voyages[index]) > 0) return 0;
-            int kind = State.voyages[index].kind; var def = Voyages[kind];
-            double cash = VoyageCash(def);
+            var vo = State.voyages[index]; int kind = vo.kind; var def = Voyages[kind];
+            double cash = VoyageWorth(vo);
             Discover(kind);
             State.voyages.RemoveAt(index);
             Pay(H, cash); State.gems += def.Gems; State.voyagesDone++; AddSeasonPoints(25);
             Touch();
             return cash;
         }
+
+        /// <summary>What a voyage brings home: the amount it was quoted when it set out, in the water it set out from. A
+        /// boat still out when the fleet sails on comes home to the new water and is paid in its money, at its pace
+        /// (cash never crosses between waters; the sail-on prompt says so).</summary>
+        public double VoyageWorth(Voyage v)
+        {
+            if (v.cash >= 0 && v.harbour == H.id) return v.cash;
+            return VoyageCash(Voyages[Math.Max(0, Math.Min(v.kind, Voyages.Length - 1))]);
+        }
+
+        /// <summary>Voyages out from the water on screen (the sail-on prompt).</summary>
+        public int VoyagesOutHere { get { var id = H.id; return State.voyages.FindAll(v => v.harbour == id || string.IsNullOrEmpty(v.harbour)).Count; } }
 
         public bool VoyageBack { get { foreach (var v in State.voyages) if (VoyageLeft(v) <= 0) return true; return false; } }
 
