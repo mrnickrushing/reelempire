@@ -77,7 +77,7 @@ namespace ReelEmpire.Tests
             StringAssert.Contains("further on", s.Plan(far).Next, "a water not reached yet");
             s.H.cash = s.SailCost(s.H); while (s.H.berths.Count < Content.Berths.Length) { s.H.cash += 1e30; s.UnlockBerth(); }
             s.H.cash = s.SailCost(s.H); Assert.IsTrue(s.OpenNextHarbour());
-            StringAssert.Contains("left behind", s.Plan(Book.In("lake")[0]).Next, "a water left behind");
+            StringAssert.Contains("still takes a hand line", s.Plan(Book.In("lake")[0]).Next, "a water left behind");
             Assert.IsFalse(s.Plan(Book.In("lake")[0]).CanApply);
         }
 

@@ -150,6 +150,7 @@ namespace ReelEmpire.Tests
             Assume.That(s.DerbyFormatNow == DerbyFormat.Variety && s.DerbyOn);
             var sp = Book.In("lake").First(x => x.Rarity == Rarity.Common);
             s.LandByHand(sp); long once = s.DerbyScore;
+            s.Entry(sp.Id).best = float.MaxValue;      // a repeat that is no personal record (one that is counts a little: AuditTests)
             s.LandByHand(sp);
             Assert.AreEqual(once, s.DerbyScore);
             Assert.AreEqual(20, once);

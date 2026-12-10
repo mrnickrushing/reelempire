@@ -28,7 +28,7 @@ namespace ReelEmpire.Core
             new AchievementDef { Id = "cannery", Name = "Canned Goods", Blurb = "Build a Cannery", Gems = 20, Have = s => s.OwnsGoods(s.H, 4) ? 1 : 0, Need = 1 },
             new AchievementDef { Id = "species10", Name = "Keen Eye", Blurb = "Catch 10 species", Gems = 10, Have = s => s.SpeciesCaught, Need = 10 },
             new AchievementDef { Id = "species40", Name = "Naturalist", Blurb = "Catch 40 species", Gems = 25, Have = s => s.SpeciesCaught, Need = 40 },
-            new AchievementDef { Id = "species96", Name = "The Whole Book", Blurb = "Catch every species", Gems = 100, Have = s => s.SpeciesCaught, Need = 96 },
+            new AchievementDef { Id = "species96", Name = "The Whole Book", Blurb = "Catch every species in the six waters", Gems = 100, Have = s => s.RegularCaught, Need = Sim.RegularSpecies },      // the festive fish count on their own page
             new AchievementDef { Id = "legend", Name = "The One They Talk About", Blurb = "Catch a legendary fish", Gems = 25, Have = s => s.LegendsCaught, Need = 1 },
             new AchievementDef { Id = "million", Name = "First Million", Blurb = "Earn 1M in all", Gems = 10, Have = s => s.State.lifetime, Need = 1e6 },
             new AchievementDef { Id = "trillion", Name = "Fish Baron", Blurb = "Earn 1T in all", Gems = 25, Have = s => s.State.lifetime, Need = 1e12 },

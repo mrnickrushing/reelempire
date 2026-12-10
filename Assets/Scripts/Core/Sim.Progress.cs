@@ -65,6 +65,11 @@ namespace ReelEmpire.Core
             return true;
         }
 
+        /// <summary>What sailing on leaves undone here: species of this water not yet in the book (they can still be
+        /// caught by hand afterwards), and finished orders not yet handed over (they go with the town).</summary>
+        public List<SpeciesDef> MissingHere { get { var h = H; return Book.In(h.id).FindAll(sp => Entry(sp.Id) == null); } }
+        public int OrdersReadyHere { get { var h = H; return State.orders.FindAll(o => o.harbour == h.id && o.have >= o.need).Count; } }
+
         /// <summary>Renown the last sailing paid (the welcome card shows it).</summary>
         public int LastSailRenown;
 

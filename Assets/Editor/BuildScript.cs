@@ -43,7 +43,11 @@ namespace ReelEmpire.EditorTools
             AssetDatabase.SaveAssets();
         }
 
-        public static string BuildIos()
+        public static string BuildIos() { return BuildIos(null); }
+
+        /// <summary>Tools/ios-export.sh passes its run id: the result line goes to Temp/ios-export-&lt;run&gt;.txt as well,
+        /// so the script reads this run's result, never an older build's line in the Editor log.</summary>
+        public static string BuildIos(string run)
         {
             Time.timeScale = 1f;
             UrpSetup.Run();
@@ -54,6 +58,7 @@ namespace ReelEmpire.EditorTools
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = scenes, locationPathName = "ios", target = BuildTarget.iOS, targetGroup = BuildTargetGroup.iOS, options = BuildOptions.None });
             string result = "[ReelEmpire] iOS build " + report.summary.result + " in " + report.summary.totalTime + ", " + report.summary.totalErrors + " errors, " + (report.summary.totalSize / 1048576) + " MB";
             Debug.Log(result);
+            if (!string.IsNullOrEmpty(run)) System.IO.File.WriteAllText("Temp/ios-export-" + run + ".txt", result + "\n");
             return result;
         }
 

@@ -71,30 +71,35 @@ namespace ReelEmpire.Game
         /// price only in the test store, where nothing is charged).</summary>
         public static string Price(ProductDef p) { var s = Current.Price(p.Id); return !string.IsNullOrEmpty(s) ? s : Testing ? p.FallbackPrice : "..."; }
 
-        static bool _buying;
+        static string _buying;          // the attempt under way, or null
+        static float _buyingSince;
+        /// <summary>A purchase the store never answers stops holding the shop after this long. The attempt stays noted,
+        /// so a receipt that turns up later is still paid out (<see cref="Reconcile"/>).</summary>
+        const float BuyTimeout = 120;
 
         public static void Buy(ProductDef p, Action<bool, string> done)
         {
             if (!Available) { done(false, "The shop can't reach " + StoreName + " right now. Check your connection and try again."); return; }
-            if (_buying) { done(false, "A purchase is already under way"); return; }
+            if (_buying != null && Time.realtimeSinceStartup - _buyingSince < BuyTimeout) { done(false, "A purchase is already under way"); return; }
+            if (_buying != null) Reconcile();      // the last one never answered: look for its receipt
             var sim = GameRoot.Sim;
             if (p.Once && sim.Owns(p.Id)) { done(false, "You already own this"); return; }
-            _buying = true;
-            sim.BeginPurchase(p.Id);
+            string attempt = sim.BeginPurchase(p.Id);
+            _buying = attempt; _buyingSince = Time.realtimeSinceStartup;
             GameRoot.Instance.Save();
             Current.Purchase(p.Id, (outcome, txOrMessage) =>
             {
-                _buying = false;
+                if (_buying == attempt) _buying = null;      // a late answer to an attempt given up on leaves the next one alone
                 bool ok = false; string msg;
                 switch (outcome)
                 {
                     case PurchaseOutcome.Paid:
-                        ok = GameRoot.Sim.Grant(p.Id, txOrMessage);
+                        ok = GameRoot.Sim.Grant(p.Id, txOrMessage, attempt: attempt);
                         msg = ok ? p.Name + (Testing ? " added (test purchase)" : " added. Thank you!") : "Already delivered";
-                        if (!ok) GameRoot.Sim.EndPurchase(p.Id);
+                        if (!ok) GameRoot.Sim.EndAttempt(attempt);
                         break;
                     case PurchaseOutcome.Cancelled:
-                        GameRoot.Sim.EndPurchase(p.Id);
+                        GameRoot.Sim.EndAttempt(attempt);
                         msg = txOrMessage;
                         break;
                     default:        // the App Store may still have charged (a dropped connection, Ask to Buy): keep watching
@@ -278,8 +283,9 @@ namespace ReelEmpire.Game
                 _purchases.LogIn(appUserId, (info, created, error) =>
                 {
                     if (error != null) { Debug.LogWarning("[RevenueCat] log in: " + error.Message); return; }
-                    if (GameRoot.Sim != null && GameRoot.Sim.RestoreOwned(info.AllPurchasedProductIdentifiers) > 0) GameRoot.Instance.Save();   // one-time purchases follow the account
+                    // Receipts first: a pack bought here and still owed is paid in full before ownership comes back.
                     ReelEmpire.Game.Store.Deliver(ToReceipts(info));
+                    if (GameRoot.Sim != null && GameRoot.Sim.RestoreOwned(info.AllPurchasedProductIdentifiers) > 0) GameRoot.Instance.Save();   // one-time purchases follow the account
                 });
             else
                 _purchases.GetCustomerInfo((current, e) =>
@@ -296,6 +302,7 @@ namespace ReelEmpire.Game
             _purchases.RestorePurchases((info, error) =>
             {
                 if (error != null) { Debug.LogWarning("[RevenueCat] restore: " + error.Message); done(-1); return; }
+                ReelEmpire.Game.Store.Deliver(ToReceipts(info));      // purchases still owed are paid before ownership is restored
                 done(GameRoot.Sim.RestoreOwned(info.AllPurchasedProductIdentifiers));
             });
         }

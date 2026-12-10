@@ -22,6 +22,7 @@ namespace ReelEmpire.Core
         public bool busy;
         public float t;                 // seconds into the round
         public double load, value;      // units carried and what they will sell for (trucks)
+        public List<double> cargo = new List<double>();     // a truck: units of each product aboard, by goods index (0: fresh)
         public bool turned;             // the round's halfway work is done
     }
 
@@ -38,6 +39,7 @@ namespace ReelEmpire.Core
         public List<Carrier> trucks = new List<Carrier>();
         public double raw;              // fish on the hall floor, not yet worked
         public double done, doneValue;  // worked fish waiting for a truck, and what they are worth
+        public List<double> doneBy = new List<double>();    // the same fish by product (goods index): a line switched keeps what it made
         public int goods;               // which line the hall runs (index into Content.Goods)
         public int goodsOwned = 1;      // bit per line bought
         public int renovations;
@@ -105,6 +107,7 @@ namespace ReelEmpire.Core
         public long firstDay = -1;      // the day the game was first played
         public List<string> seenFeatures = new List<string>();
         public long seasonIndex = -1, seasonPoints, seasonPremiumIndex = -1; public int seasonFree, seasonPaid;
+        public long lastSeasonIndex = -1, lastSeasonPoints; public int lastSeasonFree, lastSeasonPaid; public bool lastSeasonPremium;   // the season before, its rewards still to claim
         public List<Tie> ties = new List<Tie>();           // customers delivered to (Sim.Depth)
         public List<Preset> presets = new List<Preset>();  // saved fleet set-ups
         public double mendIn; public long autoMended;      // the Boat Shed mending by itself
@@ -119,6 +122,8 @@ namespace ReelEmpire.Core
         public List<string> owned = new List<string>();
         public List<string> transactions = new List<string>();
         public List<PendingPurchase> pending = new List<PendingPurchase>();
+        public List<string> packsUnpaid = new List<string>();
+        public double awayOwed, awaySecs; public string awayHarbour = ""; public long awayClaim;      // the welcome-back payout, fixed when shown, until collected     // one-time packs owned by a restore whose gems never came on this save
 
         public static GameState New()
         {
@@ -147,6 +152,9 @@ namespace ReelEmpire.Core
             if (owned == null) owned = new List<string>();
             if (transactions == null) transactions = new List<string>();
             if (pending == null) pending = new List<PendingPurchase>();
+            if (packsUnpaid == null) packsUnpaid = new List<string>();
+            foreach (var p in pending) { if (p != null && string.IsNullOrEmpty(p.id)) p.id = "old-" + p.since.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "-" + p.product; }
+            pending.RemoveAll(p => p == null);
             if (playerName == null) playerName = "";
             if (achieved == null) achieved = new List<string>();
             if (boostUsedAt == null) boostUsedAt = new List<double>();

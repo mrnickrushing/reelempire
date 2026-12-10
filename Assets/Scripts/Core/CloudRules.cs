@@ -51,5 +51,20 @@ namespace ReelEmpire.Core
             if (cloud.Device != me && cloud.SavedAt > seen + 1) return CloudStep.Offer;
             return CloudStep.Upload;
         }
+
+        /// <summary>"Seen" after the cloud has confirmed a write (iCloud at once, Google Play Games when it answers).
+        /// Only a write that landed moves it: one sent but refused because another device saved first must not, or the
+        /// next look would take that device's save for an older one and write over it.</summary>
+        public static double SeenAfter(double seen, CloudMeta landed, string me)
+        {
+            return landed != null && landed.Device == me && landed.SavedAt > seen ? landed.SavedAt : seen;
+        }
+
+        /// <summary>A deletion asked for at <paramref name="askedAt"/> is done once the cloud holds no save, or only one
+        /// written after it (the new game's).</summary>
+        public static bool EraseLanded(double askedAt, bool hasSave, CloudMeta landed)
+        {
+            return !hasSave || landed != null && landed.SavedAt >= askedAt;
+        }
     }
 }

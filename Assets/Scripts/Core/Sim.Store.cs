@@ -16,8 +16,10 @@ namespace ReelEmpire.Core
     [Serializable]
     public sealed class PendingPurchase
     {
+        public string id;               // this attempt (a retry of the same product is another attempt)
         public string product;
         public double since;            // real time it was started
+        public long season = -1;        // a Season Pass: the season it was bought for
     }
 
     /// <summary>One App Store transaction as the platform store reports it.</summary>
@@ -52,19 +54,42 @@ namespace ReelEmpire.Core
 
         /// <summary>Grants a purchase (idempotent per transaction). Returns false if this transaction was already granted.
         /// A restore (<paramref name="restored"/>) brings back what is kept for good (the ledger, the night crew) but not a
-        /// pack's gems: those were paid out with the purchase itself, so erasing the game and restoring can't mint more.</summary>
-        public bool Grant(string product, string transaction, bool restored = false)
+        /// pack's gems: those were paid out with the purchase itself, so erasing the game and restoring can't mint more.
+        /// A pack that came back by a restore before its own receipt did still pays its gems once, when that receipt
+        /// arrives (<see cref="GameState.packsUnpaid"/>). <paramref name="attempt"/> is the purchase attempt this
+        /// settles (<see cref="BeginPurchase"/>); a Season Pass goes to the season that attempt was for (or, without
+        /// one, the season of <paramref name="at"/>, the receipt's time).</summary>
+        public bool Grant(string product, string transaction, bool restored = false, string attempt = null, double at = -1)
         {
             var p = Products.Find(x => x.Id == product);
             if (p == null) return false;
-            if (!string.IsNullOrEmpty(transaction)) { if (State.transactions.Contains(transaction)) return false; State.transactions.Add(transaction); }
-            if (p.Once) { if (State.owned.Contains(product)) return false; State.owned.Add(product); }
+            if (!string.IsNullOrEmpty(transaction) && State.transactions.Contains(transaction)) return false;
+            var pend = attempt == null ? null : State.pending.Find(x => x.id == attempt);
+            bool packOwed = false;
+            if (p.Once && State.owned.Contains(product))
+            {
+                packOwed = !restored && !string.IsNullOrEmpty(transaction) && State.packsUnpaid.Contains(product);
+                if (!packOwed) return false;
+            }
+            if (!string.IsNullOrEmpty(transaction)) State.transactions.Add(transaction);
+            if (packOwed) State.packsUnpaid.Remove(product);
+            else if (p.Once) { State.owned.Add(product); if (restored && p.Gems > 0) State.packsUnpaid.Add(product); }
             if (!restored) State.gems += p.Gems;
-            if (p.Season && !restored) { RollSeason(); State.seasonPremiumIndex = SeasonIndex; }
+            if (p.Season && !restored) GrantSeasonPass(pend != null && pend.season >= 0 ? pend.season : at > 0 ? SeasonAt(at) : SeasonIndex);
             foreach (var h in State.harbours) FitCrew(h);
-            EndPurchase(product);
+            if (attempt != null) EndAttempt(attempt);
             Changed?.Invoke();
             return true;
+        }
+
+        /// <summary>The premium track of the season it was bought for: this one, or the one just closed when the
+        /// purchase was approved after the rollover (its tiers are still claimable). A pass for an older season, or for
+        /// a closed one where no tier was reached, opens this season instead, so it is never paid for nothing.</summary>
+        void GrantSeasonPass(long season)
+        {
+            RollSeason();
+            if (season != SeasonIndex && season == State.lastSeasonIndex && LastSeasonTier > 0) State.lastSeasonPremium = true;
+            else State.seasonPremiumIndex = SeasonIndex;
         }
 
         public static ProductDef Product(string id) { return Products.Find(x => x.Id == id); }
@@ -77,16 +102,24 @@ namespace ReelEmpire.Core
         public bool HasPendingPurchases { get { return State.pending.Count > 0; } }
 
         /// <summary>Notes that a purchase is starting, so it can be paid out later if the app dies before the store answers.</summary>
-        public void BeginPurchase(string product)
+        /// <summary>Notes that a purchase is starting, so it can be paid out later if the app dies before the store
+        /// answers. Returns the attempt's id (null: no such product).</summary>
+        public string BeginPurchase(string product)
         {
-            if (Product(product) == null) return;
-            State.pending.Add(new PendingPurchase { product = product, since = RealNow() });
+            var p = Product(product);
+            if (p == null) return null;
+            string id = "a" + (++_attempts) + "-" + RealNow().ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+            while (State.pending.Exists(x => x.id == id)) id += "x";
+            State.pending.Add(new PendingPurchase { id = id, product = product, since = RealNow(), season = p.Season ? SeasonIndex : -1 });
+            return id;
         }
+        int _attempts;
 
-        /// <summary>The purchase was cancelled or has been paid out: stop watching for it.</summary>
-        public void EndPurchase(string product)
+        /// <summary>This attempt was cancelled or has been paid out: stop watching for it (and only it: an older
+        /// attempt for the same product may still be waiting for its receipt).</summary>
+        public void EndAttempt(string attempt)
         {
-            int i = State.pending.FindIndex(x => x.product == product);
+            int i = State.pending.FindIndex(x => x.id == attempt);
             if (i >= 0) State.pending.RemoveAt(i);
         }
 
@@ -101,14 +134,18 @@ namespace ReelEmpire.Core
             if (receipts == null) return got;
             var list = new List<StoreReceipt>(receipts);
             list.Sort((a, b) => a.At.CompareTo(b.At));
-            foreach (var pend in State.pending.ToArray())
+            var used = new HashSet<string>();
+            var waiting = new List<PendingPurchase>(State.pending);
+            waiting.Sort((a, b) => a.since.CompareTo(b.since));      // the oldest attempt takes the oldest receipt after it
+            foreach (var pend in waiting)
             {
                 foreach (var r in list)
                 {
-                    if (r.Product != pend.product || string.IsNullOrEmpty(r.Transaction)) continue;
+                    if (r.Product != pend.product || string.IsNullOrEmpty(r.Transaction) || used.Contains(r.Transaction)) continue;
                     if (State.transactions.Contains(r.Transaction) || r.At < pend.since - ClockSlack) continue;
-                    if (Grant(r.Product, r.Transaction)) got.Add(Product(r.Product).Name);
-                    else EndPurchase(r.Product);     // owned already
+                    used.Add(r.Transaction);
+                    if (Grant(r.Product, r.Transaction, attempt: pend.id, at: r.At)) got.Add(Product(r.Product).Name);
+                    else EndAttempt(pend.id);     // owned already
                     break;
                 }
             }

@@ -14,7 +14,10 @@ build:
         command: |
           set -euo pipefail
           curl -fL --retry 3 -o /tmp/ios-xcode.zip "https://github.com/mrnickrushing/reelempire/releases/download/ios-latest/ios-xcode.zip"
+          curl -fL --retry 3 -o /tmp/ios-export.json "https://github.com/mrnickrushing/reelempire/releases/download/ios-latest/ios-export.json"
           rm -rf ios && unzip -q /tmp/ios-xcode.zip -d .
+          # Signs only an export traced to a commit on main, whole, of the stamped version (EXPECT_COMMIT pins one).
+          python3 .eas/check-export.py /tmp/ios-xcode.zip /tmp/ios-export.json .
           test -d ios/Unity-iPhone.xcodeproj || { echo "the export has no ios/Unity-iPhone.xcodeproj"; exit 1; }
           # EAS signs the target named after the app (app.json name without spaces: ReelEmpire); Unity
           # calls its app target Unity-iPhone. Rename the target (and the scheme, below).

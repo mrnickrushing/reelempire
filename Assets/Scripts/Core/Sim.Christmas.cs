@@ -98,7 +98,7 @@ namespace ReelEmpire.Core
             State.tokens += a.Tokens;
             LastAdventCards.Clear();
             for (int i = 0; i < a.Chests; i++) LastAdventCards.Add(GiveChest());
-            if (a.WarpHours > 0) Pay(H, Math.Max(IdleRate(H) / (Boosted ? BoostMult : 1), FullRate(H) * 0.25) * a.WarpHours * 3600);
+            if (a.WarpHours > 0) Pay(H, EarningsFor(a.WarpHours));
             AddSeasonPoints(20);
             Touch();
             return a;

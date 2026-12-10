@@ -5,7 +5,8 @@ using UnityEngine;
 
 namespace ReelEmpire.Game
 {
-    /// <summary>The save file: JSON in the app's own folder, written through a temp file so a crash can't leave half a save.</summary>
+    /// <summary>The save file: JSON in the app's own folder, kept by <see cref="SaveFiles"/> (a temp file that takes the
+    /// save's place in one step, the last good save kept as a backup, and whichever copy is newest read back).</summary>
     public static class SaveSystem
     {
         static string Path { get { return System.IO.Path.Combine(Application.persistentDataPath, "reelempire_save.json"); } }
@@ -16,8 +17,7 @@ namespace ReelEmpire.Game
         {
             try
             {
-                if (!File.Exists(Path)) return null;
-                var s = JsonUtility.FromJson<GameState>(File.ReadAllText(Path));
+                var s = SaveFiles.Load(Path, Read);
                 if (s != null) s.Repair();
                 return s;
             }
@@ -29,14 +29,19 @@ namespace ReelEmpire.Game
             try
             {
                 s.savedAt = Now;
-                string tmp = Path + ".tmp";
-                File.WriteAllText(tmp, JsonUtility.ToJson(s));
-                if (File.Exists(Path)) File.Delete(Path);
-                File.Move(tmp, Path);
+                SaveFiles.Write(Path, JsonUtility.ToJson(s));
             }
             catch (Exception e) { Debug.LogWarning("[ReelEmpire] save failed: " + e.Message); }
         }
 
-        public static void Delete() { try { if (File.Exists(Path)) File.Delete(Path); } catch (Exception) { } }
+        /// <summary>A copy that parses into a real save, or null.</summary>
+        static GameState Read(string json)
+        {
+            if (string.IsNullOrEmpty(json)) return null;
+            var s = JsonUtility.FromJson<GameState>(json);
+            return s != null && s.savedAt > 0 ? s : null;
+        }
+
+        public static void Delete() { SaveFiles.Delete(Path); }
     }
 }

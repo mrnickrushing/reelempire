@@ -19,7 +19,7 @@ namespace ReelEmpire.Core
         GoalDef Generated()
         {
             var h = H;
-            if (State.goalTarget <= 0) PrepareGenerated();
+            if (State.goalTarget <= 0 || !GoalReachable(State.goalKind, State.goalTarget)) PrepareGenerated();      // a goal saved past a cap is replaced
             int kind = State.goalKind; double target = State.goalTarget; int berth = Math.Min(State.goalBerth, h.berths.Count - 1);
             switch (kind)
             {
@@ -47,10 +47,30 @@ namespace ReelEmpire.Core
                     int low = 0; for (int i = 1; i < h.berths.Count; i++) if (h.berths[i].level < h.berths[low].level) low = i;
                     if (h.berths[low].level >= Content.MaxLevel) { State.goalKind = 3; goto case 3; }
                     State.goalBerth = low; State.goalTarget = Math.Min(Content.MaxLevel, Math.Max(Content.NextMilestone(h.berths[low].level), h.berths[low].level + 5)); break;
-                case 1: State.goalTarget = h.dock + 10 - h.dock % 10; break;
-                case 2: State.goalTarget = h.market + 10 - h.market % 10; break;
+                case 1:
+                    if (h.dock >= Content.MaxLevel) { State.goalKind = 3; goto case 3; }
+                    State.goalTarget = Math.Min(Content.MaxLevel, h.dock + 10 - h.dock % 10); break;
+                case 2:
+                    if (h.market >= Content.MaxLevel) { State.goalKind = 3; goto case 3; }
+                    State.goalTarget = Math.Min(Content.MaxLevel, h.market + 10 - h.market % 10); break;
                 case 3: State.goalFrom = State.trips; State.goalTarget = State.trips + 200 * Math.Max(1, h.berths.Count); break;
                 case 4: State.goalTarget = SpeciesCaught + 2; break;
+            }
+        }
+
+        /// <summary>Whether a made-up goal can still be met in the water on screen (levels stop at the cap, the book
+        /// at the kinds that live here). Trips can always be made: the fallback at the top of every stage.</summary>
+        bool GoalReachable(int kind, double target)
+        {
+            var h = H;
+            switch (kind)
+            {
+                case 0: return target <= Content.MaxLevel;
+                case 1: return target <= Content.MaxLevel;
+                case 2: return target <= Content.MaxLevel;
+                case 4: return target <= SpeciesCaught + (Book.In(h.id).Count - CaughtIn(h.id));
+                case 5: return target <= Content.Berths.Length;
+                default: return true;
             }
         }
 
@@ -110,6 +130,9 @@ namespace ReelEmpire.Core
             CollectAway(seconds, 2);
             return true;
         }
+
+        /// <summary>The welcome-back payout twice over for a Night Crew owner, once.</summary>
+        public bool ClaimAwayDoubled(long claim) { return DoubleFree && ClaimAway(claim, 2) > 0; }
 
         /// <summary>Someone back after three days or more gets a welcome: gems.</summary>
         public int WelcomeHome(double seconds)

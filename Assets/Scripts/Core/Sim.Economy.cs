@@ -101,6 +101,52 @@ namespace ReelEmpire.Core
             return IdleRate(H) / (Boosted ? BoostMult : 1) * Math.Min(seconds, AwayCap);      // the boost is for playing, not for sleeping
         }
 
+        // The welcome-back card's payout is worked out once, when the card is shown, and kept in the save until it is
+        // collected: closing the game with the card open loses nothing, and the amount can't drift while the player
+        // decides. A second time away before collecting adds to it (up to the same cap).
+
+        public double AwayOwed { get { return State.awayOwed; } }
+        public double AwayOwedSeconds { get { return State.awaySecs; } }
+        /// <summary>Which payout the card is for: a button from an older card (or a second tap) pays nothing.</summary>
+        public long AwayClaim { get { return State.awayClaim; } }
+
+        /// <summary>Notes the time away as owed (nothing under a minute). Returns all that is owed now.</summary>
+        public double NoteAway(double seconds)
+        {
+            if (seconds < 60) return State.awayOwed;
+            double room = Math.Max(0, AwayCap - State.awaySecs);
+            double add = AwayEarnings(Math.Min(seconds, room) < 60 ? 0 : Math.Min(seconds, room));
+            MendAway(seconds);
+            if (add <= 0) return State.awayOwed;
+            if (State.awayOwed <= 0) { State.awayClaim++; State.awayHarbour = H.id; State.awaySecs = 0; }
+            State.awayOwed += add; State.awaySecs += Math.Min(seconds, room);
+            Touch();
+            return State.awayOwed;
+        }
+
+        /// <summary>Pays what is owed, <paramref name="mult"/> times over, once. Returns what was paid (0: nothing owed,
+        /// or a claim already settled).</summary>
+        public double ClaimAway(long claim, double mult = 1)
+        {
+            if (claim != State.awayClaim || State.awayOwed <= 0) return 0;
+            var h = State.harbours.Find(x => x.id == State.awayHarbour);
+            if (h == null || State.harbours.IndexOf(h) != State.at) h = H;      // earned for the water on screen
+            double got = State.awayOwed * mult;
+            State.awayOwed = 0; State.awaySecs = 0; State.awayClaim++;
+            Pay(h, got);
+            Touch();
+            return got;
+        }
+
+        /// <summary>"An hour's earnings" as a reward (the daily gift, the season, the advent calendar): the steady pace with
+        /// nobody tapping, or a quarter of the full pace for a harbour still worked by hand. Never with the Tide Boost or a
+        /// skill in it: a reward opened during a boost is worth what it is worth any other time.</summary>
+        public double EarningsFor(double hours)
+        {
+            double unboost = Boosted ? BoostMult : 1;
+            return Math.Max(IdleRate(H), RewardRate(H) * 0.25) / unboost * hours * 3600;
+        }
+
         /// <summary>Pays the time away, <paramref name="mult"/> times over (the waters left behind are still).</summary>
         public double CollectAway(double seconds, double mult = 1)
         {
