@@ -15,13 +15,13 @@ hash, is inside the zip as ios/reelempire-export.json. This checks, before anyth
 Usage: check-export.py <ios-xcode.zip> <ios-export.json> <unzipped-root>   (the root holds ios/)
 Standard library only: it runs on the EAS and Codemagic Macs as it is.
 """
-import hashlib, json, os, plistlib, sys, urllib.request
+import hashlib, json, os, plistlib, shutil, subprocess, sys, tempfile
 
 REPO = "mrnickrushing/reelempire"
 
 
 def fail(why):
-    print("export check FAILED: " + why, file=sys.stderr)
+    print("export check FAILED: " + why, flush=True)      # stdout: the build logs show it beside the step
     sys.exit(1)
 
 
@@ -34,19 +34,24 @@ def sha256(path):
 
 
 def on_main(commit):
-    """True if the commit is main or an ancestor of it: comparing main...commit, GitHub answers 'behind' (the commit
-    is older than main and inside it) or 'identical'."""
-    url = "https://api.github.com/repos/%s/compare/main...%s" % (REPO, commit)
-    req = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json", "User-Agent": "export-check"})
-    token = os.environ.get("GITHUB_TOKEN")
-    if token:
-        req.add_header("Authorization", "Bearer " + token)
+    """True if the commit is main or an ancestor of it. Asked of git itself (a commits-only clone of main: no API rate
+    limit, git's own TLS), then of GitHub's API through curl if git can't reach the repo. Python's own HTTPS isn't used:
+    some Mac Pythons ship without certificates."""
+    tmp = tempfile.mkdtemp()
     try:
-        with urllib.request.urlopen(req, timeout=30) as r:
-            status = json.load(r).get("status")
-    except Exception as e:  # noqa: BLE001 - any failure to prove it is a failure
-        fail("couldn't ask GitHub whether %s is on main (%s)" % (commit, e))
-    return status in ("identical", "behind")
+        clone = subprocess.run(["git", "clone", "-q", "--bare", "--filter=tree:0", "--single-branch", "--branch", "main",
+                                "https://github.com/%s.git" % REPO, tmp], capture_output=True, text=True, timeout=300)
+        if clone.returncode == 0:
+            r = subprocess.run(["git", "-C", tmp, "merge-base", "--is-ancestor", commit, "main"], capture_output=True)
+            return r.returncode == 0       # 1: not an ancestor; 128: a commit main doesn't hold
+        print("git couldn't fetch main (%s); asking the API" % clone.stderr.strip()[-200:])
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    api = subprocess.run(["curl", "-fsSL", "--retry", "3", "-H", "Accept: application/vnd.github+json",
+                          "https://api.github.com/repos/%s/compare/main...%s" % (REPO, commit)], capture_output=True, text=True)
+    if api.returncode != 0:
+        fail("couldn't find out whether %s is on main (%s)" % (commit, api.stderr.strip()[-200:]))
+    return json.loads(api.stdout).get("status") in ("identical", "behind")
 
 
 def main():
