@@ -412,7 +412,7 @@ namespace ReelEmpire.Tests
                 var g = s.Goal;
                 Assert.IsNotNull(g);
                 StringAssert.DoesNotContain("level " + (Content.MaxLevel + 10), g.Text);
-                Assert.IsTrue(g.Id == "g.trips" || g.Id == "g.species", "at the caps, a goal that can be met: " + g.Text);
+                Assert.That(new[] { "g.trips", "g.species", "g.orders", "g.contract", "g.charter" }, Does.Contain(g.Id), "at the caps, a goal that can be met: " + g.Text);
                 s.State.goalIndex++; s.State.goalTarget = 0;
             }
         }

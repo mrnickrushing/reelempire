@@ -91,7 +91,7 @@ namespace ReelEmpire.Core
         public List<TrophyNote> trophyNotes = new List<TrophyNote>();     // when each was mounted, and how heavy
         public string hallStar = "";    // the fish in the trophy hall's glass case ("": the best)
         public int hallWall;            // the trophy hall's wall colour
-        public int goalKind, goalBerth; public double goalTarget; public long goalFrom;
+        public int goalKind, goalBerth; public double goalTarget; public long goalFrom; public string goalSpecies = "";
         public double bonusIn, bonusLeft; public int bonusSeed; public long bonusTaken;
         public long doubleDay = -1;
         public int wrenches = 3, repairs;      // Sim.Wear
@@ -123,6 +123,9 @@ namespace ReelEmpire.Core
         public List<string> transactions = new List<string>();
         public List<PendingPurchase> pending = new List<PendingPurchase>();
         public List<string> packsUnpaid = new List<string>();
+        public int errand; public string errandSpecies = "";        // Marta's first errand (Sim.Active): 0 not yet, 1 sent, 2 landed, 3 delivered
+        public Contract contract = new Contract(); public double contractAt; public int lastContract; public long contractsDone, contractsMissed;
+        public Charter charter = new Charter(); public int charterTickets; public long chartersTaken;
         public double awayOwed, awaySecs; public string awayHarbour = ""; public long awayClaim;      // the welcome-back payout, fixed when shown, until collected     // one-time packs owned by a restore whose gems never came on this save
 
         public static GameState New()
@@ -179,6 +182,10 @@ namespace ReelEmpire.Core
             if (presets == null) presets = new List<Preset>();
             foreach (var p in presets) { if (p.baits == null) p.baits = new List<int>(); if (p.duty == null) p.duty = new List<string>(); }
             if (derbyKinds == null) derbyKinds = new List<string>();
+            if (errandSpecies == null) errandSpecies = "";
+            if (goalSpecies == null) goalSpecies = "";
+            if (contract == null) contract = new Contract();
+            if (charter == null) charter = new Charter();
             at = Math.Max(0, Math.Min(at, harbours.Count - 1));
             foreach (var h in harbours)
             {

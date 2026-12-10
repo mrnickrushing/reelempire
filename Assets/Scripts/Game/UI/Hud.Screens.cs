@@ -10,7 +10,7 @@ namespace ReelEmpire.Game
     /// shop and the settings (sound, reminders, the account, Game Center, starting over; Apple's services are left out on Android).</summary>
     public sealed partial class Hud
     {
-        enum Page { None, Book, Awards, Shop, Settings, Harbours, Today, Crew, Season, Derby, Orders, Research, Guide, Collections, Christmas }
+        enum Page { None, Book, Awards, Shop, Settings, Harbours, Today, Crew, Season, Derby, Orders, Research, Guide, Collections, Christmas, Charters, CharterPick }
         Page _screen; string _bookHarbour; RectTransform _screenRoot, _list; float _listY;
         readonly List<Image> _navDots = new List<Image>();
 
@@ -102,6 +102,7 @@ namespace ReelEmpire.Game
         static readonly Dictionary<string, string> About = new Dictionary<string, string>
         {
             { "TODAY", "Free things to collect each day: a gift, three tasks, and boats you can send away for cash and gems." },
+            { "CHARTERS", "Go back to a water you've left, rod in hand, for the fish you're after." },
             { "THE CREW", "A hand on duty speeds up their part of the harbour and has a skill to call on from the main screen." },
             { "WEEKEND DERBY", "Every fish landed this weekend scores points. Reach the marks for gems and beat the other skippers." },
             { "HARBOURS", "The voyage: the water you're on, and the next one to sail on to." },
@@ -197,6 +198,8 @@ namespace ReelEmpire.Game
                 case Page.Research: ShowResearch(); break;
                 case Page.Guide: ShowGuide(); break;
                 case Page.Christmas: ShowChristmas(); break;
+                case Page.Charters: ShowCharters(); break;
+                case Page.CharterPick: PickCharter(_charterWater, _charterAim); break;
             }
         }
 
@@ -205,6 +208,19 @@ namespace ReelEmpire.Game
             var s = S;
             Frame("TODAY");
             float y = 0;
+            // The contract: a few minutes, one decision, a reward that lasts.
+            var ct = s.Contract;
+            if (s.Unlocked("contracts"))
+            {
+                if (ct == null) y = Entry(y, Ui.Ic("box"), Ui.Dim, "Harbour contract", "The next contract comes in " + Format.Time(s.ContractIn) + ". One at a time: a few minutes, one smart move, a reward that lasts.", null, Ui.Off, null, "SOON");
+                else if (s.ContractDone) y = Entry(y, Ui.Ic("box"), Ui.Ink, "Contract done: " + ct.who, s.ContractRewardText(ct) + ".", "CLAIM", Ui.Green, ClaimContract, null, true);
+                else if (s.ContractOn) y = Entry(y, Ui.Ic("box"), Ui.Ink, "Contract: " + s.ContractText(ct) + "  (" + Format.Money(ct.have) + " / " + Format.Money(ct.need) + ")", s.ContractHint(ct) + "  " + Format.Time(s.ContractLeft) + " left. Pays: " + s.ContractRewardText(ct).Substring(0, 1).ToLowerInvariant() + s.ContractRewardText(ct).Substring(1) + ".", null, Ui.Off, null, "UNDER WAY");
+                else y = Entry(y, Ui.Ic("box"), Ui.Ink, ct.who + ": " + s.ContractText(ct), s.ContractHint(ct) + " Four minutes from when you start. Pays: " + s.ContractRewardText(ct).Substring(0, 1).ToLowerInvariant() + s.ContractRewardText(ct).Substring(1) + ".",
+                    "START", Ui.Green, () => { if (S.AcceptContract()) { Sfx.Play("dispatch", 0.8f); Haptics.Medium(); Telemetry.Log("Contract.started", ("Contract.kind", ((ContractKind)S.State.lastContract).ToString())); GameRoot.Instance.Save(); CloseScreen(); } }, null, true);
+            }
+            if (s.CharterWaters().Count > 0 || s.CharterTickets > 0)
+                y = Entry(y, Ui.Ic("compass"), Ui.Ink, "Charters back to old waters", (s.Charter != null ? "On one now: " + Format.Time(s.CharterLeft) + " left. " : "") + s.CharterTickets + " ticket" + (s.CharterTickets == 1 ? "" : "s") + ". Go back for a missing fish, a record or a trophy.",
+                    "OPEN", Ui.Blue, () => Open(Page.Charters), null, s.Charter != null);
             // The gift.
             int gi = s.GiftIndex; var gift = Sim.Gifts[gi];
             y = Entry(y, Ui.Art("star"), Color.white, "Day " + (gi + 1) + " gift: " + gift.Name, s.GiftReady ? "A gift for every day you play: day 7 is 60 gems. Miss a day and nothing is lost." : "Taken. The next one is ready in " + Format.Time(s.GiftIn) + ".",
@@ -285,7 +301,9 @@ namespace ReelEmpire.Game
                 Toast(card.Name + " (" + CrewRarity[(int)card.Rarity].ToLowerInvariant() + ")" + (own.level > 1 || own.copies > 0 ? ": now level " + own.level : " signs on!"));
                 GameRoot.Instance.Save(); ShowCrew();
             };
-            y = Entry(y, Ui.Art("star"), Color.white, "Crew chest", s.ChestFree ? "One card. Your free chest is ready." : "One card. The next free chest is ready in " + Format.Time(s.ChestIn) + ".",
+            double day = s.CardDayValue;
+            string lasting = day > 0 ? " <b>For good:</b> a Rare hand on duty at your slowest stage adds about +" + Format.Money(day) + " a day at your pace." : "";
+            y = Entry(y, Ui.Art("star"), Color.white, "Crew chest", (s.ChestFree ? "One card. Your free chest is ready." : "One card. The next free chest is ready in " + Format.Time(s.ChestIn) + ".") + lasting,
                 s.ChestFree ? "OPEN FREE" : Sim.ChestGems + " GEMS", s.ChestFree ? Ui.Gold : Ui.Grape, () => got(S.OpenChest(!S.ChestFree)), null, s.ChestFree);
             var odds = Ui.Label("Odds", _list, "Odds: Common " + Sim.ChestOdds[0] + "%  ·  Rare " + Sim.ChestOdds[1] + "%  ·  Epic " + Sim.ChestOdds[2] + "%  ·  Legendary " + Sim.ChestOdds[3] + "%.  The " + Sim.ChestPity + "th chest without an Epic or better always holds one, and the " + Sim.LegendPity + "th without a Legendary holds Captain Brannock.", 24, Ui.Dim, TextAnchor.MiddleLeft, false);
             odds.rectTransform.Band(true, y, 44, 10); y -= 52;
@@ -614,7 +632,9 @@ namespace ReelEmpire.Game
             for (int i = 0; i < Sim.Warps.Length; i++)
             {
                 var w = Sim.Warps[i]; int k = i; double cash = s.WarpCash(w); string blocked = s.WarpBlocked(w);
-                y = Entry(y, Ui.Art("coin"), Color.white, w.Name, blocked ?? "+" + Format.Money(cash) + ": " + (w.Hours < 24 ? w.Hours + " hour" + (w.Hours > 1 ? "s" : "") : "a whole day") + " of work at once",
+                string toward; double share = s.WarpShare(w, out toward);
+                string now = toward == null ? "" : share >= 0.995 ? ", enough for " + (toward == "sailing on" ? "the voyage on" : toward) + " today" : ", about " + Mathf.Max(1, Mathf.RoundToInt((float)share * 100)) + "% of the way to " + toward;
+                y = Entry(y, Ui.Art("coin"), Color.white, w.Name, blocked ?? "<b>Now:</b> +" + Format.Money(cash) + " (" + (w.Hours < 24 ? w.Hours + " hour" + (w.Hours > 1 ? "s" : "") : "a whole day") + " of work at once" + now + "). Gone once spent: a crew card works for good.",
                     w.Gems + " GEMS", Ui.Grape, blocked == null && s.State.gems >= w.Gems ? (Action)(() => { if (S.BuyWarp(k)) { Sfx.Play("coin", 0.9f); Toast("+" + Format.Money(cash)); GameRoot.Instance.Save(); ShowShop(); } }) : null);
             }
             y = Heading(y, "FOR GOOD: bought once, kept for ever");

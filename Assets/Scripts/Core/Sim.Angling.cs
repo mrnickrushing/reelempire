@@ -5,6 +5,11 @@ namespace ReelEmpire.Core
 {
     public enum FightState { Fighting, Landed, Snapped, Escaped }
 
+    /// <summary>What the main button tells the player to do this moment, read from the line itself: REEL (hold, the
+    /// line is slack), HOLD STEADY (keep holding, it's in the green and climbing), RELEASE (let go: near the top, or the
+    /// fish is running). Following it alone lands fish of every kind (AnglingCueTests).</summary>
+    public enum FightCue { Reel, Steady, Release }
+
     /// <summary>
     /// A fish on a hand line. Hold to reel: the line tightens while you hold and slackens when you let go. Keep the
     /// tension in the band and the fish comes in; too tight for too long and the line parts, too slack and it swims
@@ -17,6 +22,11 @@ namespace ReelEmpire.Core
         public bool Running;            // the fish is making a run
         public bool Warning;            // a run is coming: the fish tenses (the HUD shows and sounds it)
         public FightState State = FightState.Fighting;
+        public FightCue Cue { get; private set; }
+        /// <summary>Where the cue turns: let go at <see cref="CueTop"/>, take up again at <see cref="CueBottom"/>, so
+        /// following it is a rhythm of short holds that keeps the line in the green.</summary>
+        public const float CueTop = 0.7f, CueBottom = 0.56f;
+        bool _cueHold = true;
         public readonly FightStyle Style;
         readonly float _strength;       // 0 a minnow, 1 a legend
         float _runIn, _runLeft, _over;
@@ -86,6 +96,10 @@ namespace ReelEmpire.Core
             if (Tension >= 0.98f) { _over += dt; if (_over > 0.45f) State = FightState.Snapped; } else _over = Math.Max(0, _over - dt * 2);
             if (Progress >= 1) { Progress = 1; State = FightState.Landed; }
             else if (Progress <= 0) { Progress = 0; State = FightState.Escaped; }
+            // The cue for the next moment: a run or a near-full line says let go; a slack one says reel.
+            if (Running || Tension >= CueTop) _cueHold = false;
+            else if (Tension <= CueBottom) _cueHold = true;
+            Cue = !_cueHold ? FightCue.Release : Tension < BandLow ? FightCue.Reel : FightCue.Steady;
         }
     }
 
@@ -107,6 +121,8 @@ namespace ReelEmpire.Core
         {
             if (Focused(H, "collect")) quality += 0.15;       // a collecting harbour knows where the good fish lie
             quality = Math.Max(0, Math.Min(1, quality));
+            if (State.errand == 1 && ErrandFish != null) return ErrandFish;      // Marta's errand: the fish she sent you for
+            var charter = CharterBite(quality); if (charter != null) return charter;
             var festive = FestiveBite(true); if (festive != null) return festive;
             var stray = OldWaterBite(); if (stray != null) return stray;
             int roll = (int)(Roll() * 1000), r = 0, acc = 0;
@@ -158,8 +174,12 @@ namespace ReelEmpire.Core
             var h = H; var e = Entry(sp.Id);
             float kg = sp.MinKg + (sp.MaxKg - sp.MinKg) * (float)Math.Pow(Roll(), 1.1);       // heavier than the boats bring
             float before = e != null ? e.best : 0; int gems = State.gems;
+            if (Charter != null && Charter.species == sp.Id && (CharterAim)Charter.aim != CharterAim.Missing)
+                kg = sp.MinKg + (sp.MaxKg - sp.MinKg) * (float)Math.Pow(Roll(), 0.6);      // the skipper knows where the big ones lie
             bool first = Record(sp, kg);
-            DerbyCatch(sp, true); OrderCatch(h, sp, true);
+            DerbyCatch(sp, true); OrderCatch(h, sp, true); ContractCatch(h, -1, sp);
+            CharterLanded(sp, first, !first && kg > before);
+            if (State.errand == 1 && sp.Id == State.errandSpecies) State.errand = 2;
             if (first) AddSeasonPoints(20);
             double cash = Math.Max(4 * DefOf(h).Scale, 8 * RewardRate(h)) * Content.RarityValue[(int)sp.Rarity];
             Pay(h, cash);

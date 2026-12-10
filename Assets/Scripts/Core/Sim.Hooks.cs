@@ -28,6 +28,10 @@ namespace ReelEmpire.Core
                 case 2: return new GoalDef { Id = "g.market", Text = "Upgrade the market to level " + (int)target, Have = s => s.H.market, Need = target, Gems = 3, CashSeconds = 60, Point = Stage.Market };
                 case 3: return new GoalDef { Id = "g.trips", Text = "Bring " + Format.Money(target - State.goalFrom) + " more trips home", Have = s => s.State.trips - s.State.goalFrom, Need = target - State.goalFrom, Gems = 4, CashSeconds = 90 };
                 case 4: return new GoalDef { Id = "g.species", Text = "Catch " + (int)target + " different species", Have = s => s.SpeciesCaught, Need = target, Gems = 8, CashSeconds = 60 };
+                case 6: { var sp = Book.Get(State.goalSpecies); var water = sp != null ? Content.Harbour(sp.Harbour) : null;
+                    return new GoalDef { Id = "g.charter", Text = "Charter back to " + (water != null ? water.Name : "an old water") + " and land a " + (sp != null ? sp.Name : "missing fish"), Have = s => s.Entry(s.State.goalSpecies) != null ? 1 : 0, Need = 1, Gems = 12, CashSeconds = 120 }; }
+                case 7: return new GoalDef { Id = "g.orders", Text = "Fill " + (int)(target - State.goalFrom) + " town orders", Have = s => s.State.ordersDone - s.State.goalFrom, Need = target - State.goalFrom, Gems = 6, CashSeconds = 90 };
+                case 8: return new GoalDef { Id = "g.contract", Text = "Finish a harbour contract (TODAY)", Have = s => s.State.contractsDone - s.State.goalFrom, Need = 1, Gems = 8, CashSeconds = 90 };
                 default: return new GoalDef { Id = "g.open", Text = "Open the next berth", Have = s => s.H.berths.Count, Need = target, Gems = 5, CashSeconds = 120, Point = Stage.Berth, PointBerth = (int)target - 1 };
             }
         }
@@ -38,6 +42,23 @@ namespace ReelEmpire.Core
             var h = H;
             int n = State.goalIndex - Goals.Count;
             if (h.berths.Count < Content.Berths.Length && n % 3 == 0) { State.goalKind = 5; State.goalTarget = h.berths.Count + 1; return; }
+            // In the last water, or with every level at the cap, the repeatable goals are the ones that use the rod and the
+            // town: a charter back for a fish still missing, chef's and town orders, contracts, and trips.
+            if (LastWater(h) || Capped(h))
+            {
+                var missing = MissingFromSailed();
+                int[] cycle = missing.Count > 0 ? new[] { 6, 7, 8, 3 } : new[] { 7, 8, 3 };
+                int pick = cycle[n % cycle.Length];
+                if (pick == 8 && !Unlocked("contracts")) pick = 7;
+                State.goalKind = pick;
+                switch (pick)
+                {
+                    case 6: { var sp = missing[(int)(Roll() * missing.Count)]; State.goalSpecies = sp.Id; State.goalTarget = 1; return; }
+                    case 7: State.goalFrom = State.ordersDone; State.goalTarget = State.ordersDone + 2; return;
+                    case 8: State.goalFrom = State.contractsDone; State.goalTarget = 1; return;
+                    default: State.goalFrom = State.trips; State.goalTarget = State.trips + 200 * Math.Max(1, h.berths.Count); return;
+                }
+            }
             int kind = n % 5;
             if (kind == 4 && CaughtIn(h.id) > Book.In(h.id).Count - 2) kind = 3;       // two new ones must still be in this water
             State.goalKind = kind;
@@ -70,8 +91,25 @@ namespace ReelEmpire.Core
                 case 2: return target <= Content.MaxLevel;
                 case 4: return target <= SpeciesCaught + (Book.In(h.id).Count - CaughtIn(h.id));
                 case 5: return target <= Content.Berths.Length;
+                case 6: return Book.Get(State.goalSpecies) != null;
                 default: return true;
             }
+        }
+
+        /// <summary>Every level in the harbour at the cap: nothing left to buy.</summary>
+        bool Capped(HarbourState h)
+        {
+            if (h.berths.Count < Content.Berths.Length || h.dock < Content.MaxLevel || h.market < Content.MaxLevel) return false;
+            foreach (var b in h.berths) if (b.level < Content.MaxLevel) return false;
+            return true;
+        }
+
+        /// <summary>Fish missing from the waters sailed from (any hour: a charter's skipper knows when they bite).</summary>
+        List<SpeciesDef> MissingFromSailed()
+        {
+            var list = new List<SpeciesDef>();
+            foreach (var d in CharterWaters()) foreach (var sp in Book.In(d.Id)) if (Entry(sp.Id) == null) list.Add(sp);
+            return list;
         }
 
         // ---- the drifting crate ----
@@ -169,7 +207,8 @@ namespace ReelEmpire.Core
                 case "harbours": return berths >= 7 || veteran;
                 case "bait": return BestBerthLevel >= 10 && coached || veteran;
                 case "works": return berths >= 3 && coached || veteran;
-                case "angling": return berths >= 2 && coached || veteran;
+                case "angling": return berths >= 2 && coached || veteran || State.errand >= 2;      // Marta's errand hands over the rod early
+                case "contracts": return berths >= 4 && coached || veteran;
                 case "wear": return berths >= 3 && coached || veteran;
                 case "research": return State.notes > 0 || State.research.Count > 0 || veteran;
                 case "orders": return berths >= 4 || State.ordersDone > 0 || State.orders.Count > 0 || veteran;
@@ -177,7 +216,7 @@ namespace ReelEmpire.Core
             }
             return true;
         }
-        public static readonly string[] Features = { "book", "awards", "today", "boost", "crew", "voyages", "derby", "season", "harbours", "bait", "orders", "works", "research", "angling", "wear" };
+        public static readonly string[] Features = { "book", "awards", "today", "boost", "crew", "voyages", "derby", "season", "harbours", "bait", "orders", "works", "research", "angling", "wear", "contracts" };
         public static string FeatureNews(string feature)
         {
             switch (feature)
@@ -197,6 +236,7 @@ namespace ReelEmpire.Core
                 case "wear": return "NEW: Wear. Boats wear as they sail: mend them with a wrench.";
                 case "bait": return "NEW: Bait. A level 10 dock can choose what it fishes with.";
                 case "orders": return "NEW: Orders. The town wants fish: see the board at the market.";
+                case "contracts": return "NEW: Contracts. A few minutes, one smart move, a reward that lasts. See TODAY.";
             }
             return null;
         }
