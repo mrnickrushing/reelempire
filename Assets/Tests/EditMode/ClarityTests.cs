@@ -26,10 +26,10 @@ namespace ReelEmpire.Tests
             double gain;
             string v = s.UpgradeVerdict(Stage.Berth, 0, 10, out gain);
             Assert.Less(gain, 0.005);
-            StringAssert.Contains("the market", v);
+            StringAssert.Contains("No gain until the market catches up", v);
             v = s.UpgradeVerdict(Stage.Market, 0, 10, out gain);
             Assert.Greater(gain, 0.05, v);
-            StringAssert.Contains("whole harbour", v);
+            StringAssert.Contains("harbour income", v);
         }
 
         [Test]
