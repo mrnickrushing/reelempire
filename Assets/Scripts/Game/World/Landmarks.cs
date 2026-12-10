@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using ReelEmpire.Core;
 using UnityEngine;
 
@@ -17,9 +18,9 @@ namespace ReelEmpire.Game
                 case "lake": Boathouse(parent); break;
                 case "river": Mill(parent); break;
                 case "coast": Cottages(parent); break;
-                case "reef": StiltHuts(parent); break;
+                case "reef": StiltHuts(parent); AuctionStilts(parent); break;
                 case "deep": Gantry(parent); break;
-                case "arctic": Church(parent); break;
+                case "arctic": Church(parent); QuayRacks(parent); break;
             }
         }
 
@@ -169,24 +170,183 @@ namespace ReelEmpire.Game
             });
         }
 
+        /// <summary>The reef's silhouette: two stilt watch-houses rising behind the auction's corners, a rope walk with
+        /// lanterns slung between them over its roof, and a thatched gateway on stilts over the front of its floor.</summary>
+        static void AuctionStilts(Transform parent)
+        {
+            Color pole = Palette.Hex(0x8A6A48), deck = Palette.Hex(0xD6B07A), wall = Palette.Hex(0xEAD6AE), thatch = Palette.Hex(0xD6B464), dark = Palette.Hex(0x5A3A28);
+            Vector3[] towers = { new Vector3(86.5f, Y, -4.5f), new Vector3(86.5f, Y, 20.5f) };
+            const float deckH = 10.5f;
+            Models.Built("Auction stilts", parent, mb =>
+            {
+                foreach (var t in towers)
+                {
+                    // Four splayed stilts, cross-braced, up to a deck with a hut on it.
+                    mb.Surf = SurfaceKind.Bark;
+                    foreach (float dx in new[] { -1.7f, 1.7f }) foreach (float dz in new[] { -1.7f, 1.7f })
+                        mb.Cylinder(t + new Vector3(dx * 1.35f, 0, dz * 1.35f), t + new Vector3(dx, deckH, dz), 0.2f, 7, pole);
+                    for (int lv = 0; lv < 2; lv++)
+                    {
+                        float a = 1.5f + lv * 4.2f, b = a + 4f; float sa = 1.7f * (1.35f - 0.35f * a / deckH), sb = 1.7f * (1.35f - 0.35f * b / deckH);
+                        foreach (float s2 in new[] { -1f, 1f })
+                        {
+                            mb.Cylinder(t + new Vector3(-sa, a, s2 * sa), t + new Vector3(sb, b, s2 * sb), 0.07f, 5, pole);
+                            mb.Cylinder(t + new Vector3(s2 * sa, a, -sa), t + new Vector3(s2 * sb, b, sb), 0.07f, 5, pole);
+                        }
+                    }
+                    mb.Surf = SurfaceKind.Planks; mb.Box(t + new Vector3(0, deckH + 0.1f, 0), new Vector3(5.2f, 0.22f, 5.2f), deck);
+                    mb.Surf = SurfaceKind.Bark;
+                    foreach (float dx in new[] { -2.5f, 2.5f }) foreach (float dz in new[] { -2.5f, 2.5f }) mb.Cylinder(t + new Vector3(dx, deckH, dz), t + new Vector3(dx, deckH + 1.1f, dz), 0.07f, 5, pole);
+                    foreach (float side in new[] { -2.5f, 2.5f }) { mb.Box(t + new Vector3(side, deckH + 1.05f, 0), new Vector3(0.1f, 0.1f, 5f), pole); mb.Box(t + new Vector3(0, deckH + 1.05f, side), new Vector3(5f, 0.1f, 0.1f), pole); }
+                    mb.Surf = SurfaceKind.WoodGrain; mb.Box(t + new Vector3(0.6f, deckH + 1.5f, 0), new Vector3(3f, 2.6f, 3f), wall);
+                    mb.Surf = SurfaceKind.Shingles; mb.HipRoof(t + new Vector3(0.6f, deckH + 2.8f, 0), new Vector3(4.6f, 3.4f, 4.6f), thatch, 0.8f, 0.05f);
+                    mb.Surf = SurfaceKind.Auto;
+                    mb.Box(t + new Vector3(-0.92f, deckH + 1.4f, 0), new Vector3(0.06f, 1.9f, 1f), dark);
+                    mb.Lit(); mb.Sphere(t + new Vector3(-1.3f, deckH + 2.6f, 1.1f), Vector3.one * 0.3f, 8, new Color(1f, 0.6f, 0.25f, 0)); mb.Matte();
+                    // A ladder up the stilt facing the market.
+                    var l0 = t + new Vector3(-2.2f, 0, -0.5f);
+                    foreach (float dz in new[] { 0f, 0.7f }) mb.Cylinder(l0 + new Vector3(0, 0, dz), l0 + new Vector3(0.5f, deckH, dz), 0.05f, 4, dark);
+                    for (float h = 0.6f; h < deckH; h += 0.7f) mb.Box(l0 + new Vector3(0.5f * h / deckH, h, 0.35f), new Vector3(0.06f, 0.06f, 0.7f), dark);
+                }
+                // The rope walk between them, sagging over the auction's roof.
+                for (int i = 0; i < 24; i++)
+                {
+                    float t0 = i / 24f, t1 = (i + 1) / 24f;
+                    System.Func<float, Vector3> At = t => Vector3.Lerp(towers[0], towers[1], t) + new Vector3(-0.6f, deckH + 0.05f - Mathf.Sin(t * Mathf.PI) * 1.6f, 0);
+                    mb.Surf = SurfaceKind.Planks; mb.Box((At(t0) + At(t1)) / 2, new Vector3(1.1f, 0.1f, (At(t1) - At(t0)).magnitude * 0.82f), deck);
+                    mb.Surf = SurfaceKind.Auto;
+                    foreach (float side in new[] { -0.6f, 0.6f }) mb.Cylinder(At(t0) + new Vector3(side, 0.9f, 0), At(t1) + new Vector3(side, 0.9f, 0), 0.04f, 4, dark);
+                }
+                // The gateway over the front of the floor: two tall stilts and a thatched crossbeam.
+                const float gx = 63.8f, gz0 = -1.2f, gz1 = 15.2f, gh = 9f;
+                mb.Surf = SurfaceKind.Bark;
+                foreach (float z in new[] { gz0, gz1 }) { mb.Cylinder(new Vector3(gx, Y, z), new Vector3(gx, Y + gh + 0.6f, z), 0.26f, 8, pole); mb.Cylinder(new Vector3(gx, Y + gh - 1.4f, z), new Vector3(gx, Y + gh, z + (z < 5 ? 1.6f : -1.6f)), 0.08f, 5, pole); }
+                mb.Box(new Vector3(gx, Y + gh, (gz0 + gz1) / 2), new Vector3(0.4f, 0.4f, gz1 - gz0 + 1.6f), pole);
+                mb.Surf = SurfaceKind.Shingles;
+                mb.Push().Translate(gx, Y + gh + 0.2f, (gz0 + gz1) / 2).RotateY(90);
+                mb.GableRoof(Vector3.zero, new Vector3(gz1 - gz0 + 2.4f, 1.1f, 1.3f), thatch, thatch, 0.2f);
+                mb.Pop();
+                mb.Surf = SurfaceKind.Auto;
+            });
+            // Lanterns hung under the rope walk and along the gateway: the reef's colours over the market.
+            Models.Built("Auction lanterns", parent, mb =>
+            {
+                Color[] glow = { new Color(1f, 0.55f, 0.25f, 0), new Color(1f, 0.85f, 0.35f, 0), new Color(0.95f, 0.35f, 0.4f, 0) };
+                Color[] paper = { Palette.Hex(0xE8763A), Palette.Hex(0xF2C443), Palette.Hex(0xD9503E) };
+                var spots = new List<Vector3>();
+                for (int i = 2; i < 23; i += 3) { float t = i / 24f; spots.Add(Vector3.Lerp(towers[0], towers[1], t) + new Vector3(-0.6f, deckH - 0.7f - Mathf.Sin(t * Mathf.PI) * 1.6f, 0)); }
+                for (int i = 0; i < 6; i++) spots.Add(new Vector3(63.8f, Y + 8.3f, 0.3f + i * 2.75f));
+                for (int i = 0; i < spots.Count; i++)
+                {
+                    var p = spots[i]; int k = i % 3;
+                    mb.Matte(); mb.Sphere(p, new Vector3(0.3f, 0.4f, 0.3f), 8, paper[k]);
+                    mb.Lit(); mb.Sphere(p, new Vector3(0.315f, 0.12f, 0.315f), 8, glow[k]); mb.Matte();
+                    mb.Box(p + Vector3.up * 0.42f, new Vector3(0.16f, 0.08f, 0.16f), Palette.Hex(0x2B3A4A));
+                }
+            });
+        }
+
+        /// <summary>Frostmere's silhouette: tall racks of stockfish drying in the cold air line the back of the quay from
+        /// one end to the other (gaps for the hall's belt and road), so the waterfront reads as the drying grounds.</summary>
+        static void QuayRacks(Transform parent)
+        {
+            Color wood = Palette.Hex(0x5A3C26), fish = Palette.Hex(0xA8865A), fishDark = Palette.Hex(0x7E6040), snow = Palette.Hex(0xF2F6FA);
+            const float x = 11.6f, h = 4.6f;
+            float[][] runs = { new[] { 20.5f, 47f }, new[] { -47f, -14.5f } };
+            Models.Built("Quay stockfish racks", parent, mb =>
+            {
+                foreach (var run in runs)
+                {
+                    float z0 = run[0], z1 = run[1];
+                    mb.Surf = SurfaceKind.Bark;
+                    for (float z = z0; z <= z1 + 0.01f; z += 3.35f)
+                        foreach (float side in new[] { -1.3f, 1.3f })
+                            mb.Cylinder(new Vector3(x + side, Y, z), new Vector3(x, Y + h, z), 0.12f, 5, wood);
+                    mb.Cylinder(new Vector3(x, Y + h - 0.05f, z0 - 0.4f), new Vector3(x, Y + h - 0.05f, z1 + 0.4f), 0.1f, 5, wood);
+                    foreach (float side in new[] { -0.65f, 0.65f }) mb.Cylinder(new Vector3(x + side, Y + h * 0.5f, z0), new Vector3(x + side, Y + h * 0.5f, z1), 0.07f, 5, wood);
+                    mb.Surf = SurfaceKind.None;
+                    mb.Box(new Vector3(x, Y + h + 0.08f, (z0 + z1) / 2), new Vector3(0.34f, 0.12f, z1 - z0 + 0.6f), snow);
+                    mb.Surf = SurfaceKind.Auto;
+                    // Two tiers of fish hung in pairs over the poles.
+                    int n = 0;
+                    for (float z = z0 + 0.35f; z < z1 - 0.2f; z += 0.42f, n++)
+                    {
+                        if (Mathf.Repeat(z - z0, 3.35f) < 0.3f) continue;       // keep clear of the frames
+                        foreach (float side in new[] { -0.2f, 0.2f })
+                        {
+                            Color col = (n + (side > 0 ? 1 : 0)) % 3 == 0 ? fishDark : fish;
+                            mb.Sphere(new Vector3(x + side, Y + h - 0.75f, z), new Vector3(0.1f, 0.72f, 0.16f), 6, col);
+                            if (n % 2 == 0) mb.Sphere(new Vector3(x + side * 3.6f, Y + h * 0.5f - 0.6f, z), new Vector3(0.09f, 0.6f, 0.14f), 6, col);
+                        }
+                    }
+                }
+            });
+        }
+
+        /// <summary>The deep water's silhouette: a ship-to-shore container crane straddling the north end of the quay,
+        /// three times the height of anything else in the harbour, its boom reaching far out over the water and a trolley
+        /// running out and back along it with a container on its cables. Red lights on its peak at night.</summary>
         static void Gantry(Transform parent)
         {
-            var c = new Vector3(2f, Y, 45);
+            var c = new Vector3(5f, Y, 49);      // its legs on the quay, its boom out over the water
+            Color blue = Palette.Hex(0x2F6FA8), stripe = Palette.Hex(0xE8E4D8);
+            const float legH = 22, boomY = 25, apex = 37, boomOut = -46, boomBack = 20;
             Models.Built("Container crane", parent, mb =>
             {
-                Color blue = Palette.Hex(0x2F6FA8);
                 mb.Paint();
-                foreach (float x in new[] { -1.5f, 5f }) foreach (float z in new[] { -3f, 3f })
-                    mb.Box(c + new Vector3(x, 7, z), new Vector3(0.6f, 14, 0.6f), blue);
-                foreach (float z in new[] { -3f, 3f }) mb.Box(c + new Vector3(1.75f, 13.6f, z), new Vector3(7.1f, 0.6f, 0.6f), blue);
-                mb.Box(c + new Vector3(-6, 15, 0), new Vector3(22, 1, 1.4f), blue);       // the boom out over the water
-                mb.Box(c + new Vector3(1.5f, 14.4f, 0), new Vector3(3, 2, 6.4f), Palette.White);       // the machinery house
-                mb.Box(c + new Vector3(-12, 14, 0), new Vector3(1.6f, 1.2f, 1.6f), Palette.PaintYellow);      // the trolley
-                mb.Cylinder(c + new Vector3(-12, 13.4f, 0), c + new Vector3(-12, 7, 0), 0.05f, 4, Palette.Black);
+                foreach (float x in new[] { -3.5f, 7.5f }) foreach (float z in new[] { -4.5f, 4.5f })
+                {
+                    mb.Box(c + new Vector3(x, legH / 2 + 0.6f, z), new Vector3(1f, legH, 1f), blue);
+                    for (float h = 3; h < legH; h += 6) mb.Box(c + new Vector3(x, h, z), new Vector3(1.04f, 0.5f, 1.04f), stripe);
+                }
+                foreach (float z in new[] { -4.5f, 4.5f })
+                {
+                    mb.Box(c + new Vector3(2, legH + 0.6f, z), new Vector3(12, 1.1f, 1.1f), blue);              // the portal beams
+                    mb.Box(c + new Vector3(2, 9, z), new Vector3(11, 0.6f, 0.6f), blue);
+                    mb.Cylinder(c + new Vector3(-3.5f, 9, z), c + new Vector3(7.5f, legH, z), 0.22f, 6, blue);   // diagonal braces
+                }
+                foreach (float x in new[] { -3.5f, 7.5f }) mb.Box(c + new Vector3(x, legH + 0.6f, 0), new Vector3(1.1f, 1.1f, 10), blue);
+                // The boom: a long box girder far out over the water and back over the quay, with its trusses.
+                foreach (float z in new[] { -1.3f, 1.3f })
+                {
+                    mb.Box(c + new Vector3((boomOut + boomBack) / 2, boomY, z), new Vector3(boomBack - boomOut, 1.3f, 0.5f), blue);
+                    for (float x = boomOut + 2; x < boomBack - 1; x += 4) mb.Cylinder(c + new Vector3(x, boomY + 0.6f, z), c + new Vector3(x + 2, boomY - 0.6f, z), 0.1f, 4, blue);
+                }
+                for (float x = boomOut + 1; x < boomBack; x += 4) mb.Box(c + new Vector3(x, boomY - 0.6f, 0), new Vector3(0.3f, 0.3f, 2.9f), blue);
+                // The A-frame over the legs and the stays that hold the boom.
+                foreach (float z in new[] { -1.6f, 1.6f })
+                {
+                    mb.Cylinder(c + new Vector3(-3.5f, legH + 1, z * 2.6f), c + new Vector3(2f, apex, z), 0.5f, 6, blue);
+                    mb.Cylinder(c + new Vector3(7.5f, legH + 1, z * 2.6f), c + new Vector3(2f, apex, z), 0.5f, 6, blue);
+                    foreach (float x in new[] { boomOut + 1, boomOut * 0.55f, boomBack - 1 }) mb.Cylinder(c + new Vector3(2f, apex, z), c + new Vector3(x, boomY + 0.6f, z * 0.8f), 0.09f, 4, Palette.SteelDark);
+                }
+                mb.Box(c + new Vector3(2f, apex + 0.3f, 0), new Vector3(1.4f, 1.2f, 4f), blue);
+                mb.Box(c + new Vector3(boomBack - 4, boomY + 2.2f, 0), new Vector3(7, 3.4f, 5.5f), Palette.White);    // the machinery house
+                mb.Box(c + new Vector3(boomBack - 4, boomY + 4.1f, 0), new Vector3(7.4f, 0.3f, 5.9f), blue);
+                mb.Box(c + new Vector3(boomBack + 0.2f, boomY - 1.8f, 0), new Vector3(4, 3, 3.4f), Palette.Hex(0x4A5560)); // counterweight
                 mb.Matte();
-                foreach (float x in new[] { -1.5f, 5f }) foreach (float z in new[] { -3f, 3f })
-                    mb.Box(c + new Vector3(x, 0.3f, z), new Vector3(1.4f, 0.6f, 1.6f), Palette.SteelDark);
+                foreach (float x in new[] { -3.5f, 7.5f }) foreach (float z in new[] { -4.5f, 4.5f })
+                    mb.Box(c + new Vector3(x, 0.4f, z), new Vector3(2f, 0.8f, 2.4f), Palette.SteelDark);       // the wheel bogies
+                // Lights on its peak and boom tip, red at night.
+                mb.Lit();
+                mb.Sphere(c + new Vector3(2f, apex + 1.1f, 0), Vector3.one * 0.45f, 8, new Color(1f, 0.2f, 0.15f, 0));
+                mb.Sphere(c + new Vector3(boomOut + 0.4f, boomY + 0.9f, 0), Vector3.one * 0.38f, 8, new Color(1f, 0.2f, 0.15f, 0));
+                mb.Matte();
             });
+            // The trolley and its container, running out along the boom, down, and back again.
+            var trolley = Models.Built("Crane trolley", parent, mb =>
+            {
+                mb.Paint();
+                mb.Box(new Vector3(0, 0, 0), new Vector3(3.2f, 1.6f, 3.6f), Palette.PaintYellow);
+                mb.Matte();
+                mb.Box(new Vector3(0.9f, -0.6f, 1.4f), new Vector3(1.2f, 1.2f, 1.2f), Palette.Hex(0x3A4652));
+            });
+            trolley.transform.position = c + new Vector3(0, boomY - 1.6f, 0);
+            var box = Models.Kit("container_red", trolley.transform, Vector3.zero, 90, 6f, new Color(1.2f, 1.2f, 1.2f)) ?? Models.Built("Container", trolley.transform, mb => { mb.Paint(); mb.Box(Vector3.zero, new Vector3(2.4f, 2.6f, 6f), Palette.Hex(0xC2452F)); mb.Matte(); });
+            var cable = new GameObject("Cables").AddComponent<LineRenderer>(); cable.transform.SetParent(trolley.transform, false);
+            cable.useWorldSpace = false; cable.positionCount = 2; cable.widthMultiplier = 0.08f; cable.material = Materials.Kit; cable.startColor = cable.endColor = Palette.Black;
+            var sh = trolley.AddComponent<CraneTrolley>(); sh.Box = box.transform; sh.Cable = cable; sh.Origin = trolley.transform.position;
+            sh.Out = boomOut + 5; sh.Back = boomBack - 10; sh.Drop = 12;
             // Stacked containers and the fuel tanks on the rise behind the hall.
             var l = Layout.Landmark;
             string[] kinds = { "container_red", "container", "container_red", "container" };
@@ -220,26 +380,29 @@ namespace ReelEmpire.Game
                 mb.Matte();
                 for (int i = 0; i < 4; i++) foreach (float x in new[] { -3.1f, 3.1f }) mb.Box(c + new Vector3(x, 2.5f, -4.9f + i * 3.3f), new Vector3(0.15f, 5, 0.15f), trim);
             });
-            // Racks of stockfish drying in the cold air, down toward the quay.
-            Models.Built("Stockfish racks", parent, mb =>
-            {
-                for (int r = 0; r < 3; r++)
-                {
-                    float x = 12.5f + r * 4.2f, z0 = 25, z1 = 32;
-                    mb.Surf = SurfaceKind.Bark;
-                    for (float z = z0; z <= z1 + 0.01f; z += 3.5f)
-                    {
-                        mb.Cylinder(new Vector3(x - 1, Y, z), new Vector3(x, Y + 3, z), 0.1f, 5, Palette.Hex(0x6A4A30));
-                        mb.Cylinder(new Vector3(x + 1, Y, z), new Vector3(x, Y + 3, z), 0.1f, 5, Palette.Hex(0x6A4A30));
-                    }
-                    mb.Cylinder(new Vector3(x, Y + 2.95f, z0), new Vector3(x, Y + 2.95f, z1), 0.08f, 5, Palette.Hex(0x6A4A30));
-                    mb.Surf = SurfaceKind.Auto;
-                    for (float z = z0 + 0.4f; z < z1; z += 0.45f)
-                        foreach (float side in new[] { -0.22f, 0.22f })
-                            mb.Sphere(new Vector3(x + side, Y + 2.3f, z), new Vector3(0.09f, 0.6f, 0.14f), 6, Palette.Hex(0xC9B48A));
-                }
-            });
         }
+    }
+
+    /// <summary>The container crane's trolley: out along the boom over a ship, the box lowered and raised, back over the
+    /// quay, lowered and raised again; the cables follow the box.</summary>
+    public sealed class CraneTrolley : MonoBehaviour
+    {
+        public Transform Box; public LineRenderer Cable; public Vector3 Origin; public float Out, Back, Drop;
+        const float Cycle = 26f;
+        void Update()
+        {
+            float t = Mathf.Repeat(Time.time / Cycle, 1f), x, d;
+            // 0-.3 run out, .3-.45 lower and raise, .45-.75 run back, .75-.9 lower and raise, .9-1 rest.
+            if (t < 0.3f) { x = Mathf.Lerp(Back, Out, S(t / 0.3f)); d = 0; }
+            else if (t < 0.45f) { x = Out; d = Mathf.Sin((t - 0.3f) / 0.15f * Mathf.PI) * Drop; }
+            else if (t < 0.75f) { x = Mathf.Lerp(Out, Back, S((t - 0.45f) / 0.3f)); d = 0; }
+            else if (t < 0.9f) { x = Back; d = Mathf.Sin((t - 0.75f) / 0.15f * Mathf.PI) * Drop * 0.85f; }
+            else { x = Back; d = 0; }
+            transform.position = Origin + new Vector3(x, 0, 0);
+            if (Box != null) Box.localPosition = new Vector3(0, -2.6f - d, 0);
+            if (Cable != null) { Cable.SetPosition(0, new Vector3(0, -0.6f, 0)); Cable.SetPosition(1, new Vector3(0, -1.4f - d, 0)); }
+        }
+        static float S(float t) { return t * t * (3 - 2 * t); }
     }
 
     /// <summary>Turns steadily (a mill wheel).</summary>

@@ -258,7 +258,7 @@ namespace ReelEmpire.Game
                 Models.Kit("canoe", parent, new Vector3(3.5f, y + 0.05f, -56), 70, 6f); Models.Kit("canoe", parent, new Vector3(5.5f, y + 0.05f, -60), 95, 6f);
             }
             Models.Kit("signpost", parent, new Vector3(9.5f, y, -11), 200, 2.4f);
-            Models.Kit("log_stack", parent, new Vector3(12, y, 28), 80, 3.4f);
+            if (harbour != "arctic") Models.Kit("log_stack", parent, new Vector3(12, y, 28), 80, 3.4f);      // Frostmere's quay racks stand there
             // The works: each stands on its plot once it is built, a little grander at every level; before that, a
             // staked-out site with a pallet of timber.
             var sim = GameRoot.Sim; var hs = sim != null ? sim.H : null;
