@@ -3,7 +3,7 @@
     "name": "Reel Empire",
     "slug": "reel-empire",
     "owner": "rushingtechnologies",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "orientation": "landscape",
     "platforms": [
       "ios"

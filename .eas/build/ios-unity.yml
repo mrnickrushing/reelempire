@@ -19,6 +19,11 @@ build:
           # Signs only an export traced to a commit on main, whole, of the stamped version (EXPECT_COMMIT pins one).
           python3 .eas/check-export.py /tmp/ios-xcode.zip /tmp/ios-export.json .
           test -d ios/Unity-iPhone.xcodeproj || { echo "the export has no ios/Unity-iPhone.xcodeproj"; exit 1; }
+          # EAS writes app.json's version into the app, over the one Unity exported: they must be the same, or the
+          # build would go out under the wrong version number.
+          WANT="$(python3 -c 'import json; print(json.load(open("app.json"))["expo"]["version"])')"
+          HAVE="$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" ios/Info.plist)"
+          [ "$WANT" = "$HAVE" ] || { echo "app.json says version $WANT, the export is $HAVE: set app.json's version to $HAVE"; exit 1; }
           # EAS signs the target named after the app (app.json name without spaces: ReelEmpire); Unity
           # calls its app target Unity-iPhone. Rename the target (and the scheme, below).
           python3 - <<'PY'

@@ -51,7 +51,21 @@ jobs run there from the train repo's branch `codemagic/reelempire`, reading this
   the app ID), `iap.py`, `gamecenter.py`, `listing.py` (`docs/appstore/listing.json` and `docs/appstore/screens/`).
   Every script leaves what is already there alone, so the job is safe to run again.
 - `reelempire-testflight` downloads the Xcode project exported by `Tools/ios-export.sh` (release asset `ios-latest`),
-  numbers the build, signs and uploads it for internal testers only. Ask before running it.
+  numbers the build, signs and uploads it for internal testers only. It is the fallback now (its queue can wait an
+  hour or more): TestFlight builds go through Expo, below.
+
+## TestFlight builds (Expo)
+
+`Tools/ios-export.sh` first (clean main), then `eas build -p ios --profile production --non-interactive --no-wait`
+(project @rushingtechnologies/reel-empire; `npm install` once). `.eas/build/ios-unity.yml` downloads the stamped
+export, checks it (`.eas/check-export.py`), signs it with the project's iOS credentials and uploads it to TestFlight
+from the build Mac with altool (account-wide EAS secrets `ASC_API_KEY_P8` and `ASC_API_ISSUER_ID`). Ask before running
+it. Two things to keep in step:
+
+- `app.json`'s `version` must equal the game's version (`ProjectSettings` `bundleVersion`): EAS writes it into the
+  app, and the build stops if they differ.
+- The build number is EAS's own counter (`eas build:version:get -p ios`), one more each build. After a build made any
+  other way, set it to the latest number on App Store Connect (`eas build:version:set -p ios`).
 
 Screenshots: Play mode, then `Tools/store-shot.sh <iphone|ipad> out.png` (2868x1320 and 2752x2064), saved as JPG in
 `docs/appstore/screens/`. The app icon is `Assets/Icon/icon.png` (the koi model on a sea background).
