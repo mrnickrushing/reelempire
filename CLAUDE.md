@@ -135,10 +135,15 @@ platform code, tools and conventions are the same.
   water), the fish auction (boxes on the floor, buyers, the auctioneer's stand, price board), and milestone gear on the
   hall (awnings 10, vents 25, hoist 50, gilded fish 100, pennants 200), market (buyers, lights, van, clock, bunting),
   quay (hand trucks, box stacks, crane, weigh station) and each pier (boxes, net rack, davit, lamp, pennant).
-  `HarbourView.GearKey` redraws when one is reached. Each water builds its own way (`Theme`: wall/roof colour and
+  `HarbourView.Parts` draws the hall, quay, auction and each pier in its own root and redraws only the one whose
+  milestone moved (with a gold `Sparkle`). The chain shows in the scene: boxes stack at a berth while its catch waits
+  (`Stack`), the belt backs up nose to tail at the hall's door while fish waits for a slow hall (`Belt.Backlog`), and the
+  auction floor fills as a truck unloads and empties as it leaves (`AuctionStock`). Each water builds its own way (`Theme`: wall/roof colour and
   finish, market roof, quay surface, snow) and has a landmark (`World/Landmarks.cs` at `Layout.Landmark`/`WaterMark`,
   kept clear of trees and rocks): boathouse, water mill (`Spin`), cottages and crab pots, stilt huts and lanterns,
-  container crane and stacks, timber church and stockfish racks.
+  container crane and stacks, timber church and stockfish racks. Three waters have a silhouette you know them by:
+  the reef's stilt watch-houses and gateway framing the auction (`AuctionStilts`), the deep's ship-to-shore crane over the
+  quay's north end with its running trolley (`Gantry`, `CraneTrolley`), Frostmere's stockfish racks lining the quay (`QuayRacks`).
 - Trophy hall (`World/TrophyHall.cs`, `UI/Hud.Trophy.cs`): a little museum in every harbour (`Facilities.Museum` at
   `Layout.TrophyHall`; tap it, the Book's TROPHIES button, or MOUNT IT on a record/rare card) opens a room built at
   `TrophyHall.Origin`, turned to the camera's yaw. Every mounted fish hangs on a board (rarity frame, brass plate with

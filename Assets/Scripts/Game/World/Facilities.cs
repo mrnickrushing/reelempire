@@ -270,7 +270,7 @@ namespace ReelEmpire.Game
             });
             var belt = go.AddComponent<Belt>();
             belt.From = from + Vector3.up * 0.32f; belt.To = to + Vector3.up * 0.32f;
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < Belt.MaxBoxes; i++)
             {
                 var box = Models.Built("Belt box", go.transform, mb =>
                 {
@@ -287,7 +287,7 @@ namespace ReelEmpire.Game
 
         /// <summary>The fish auction: an open-fronted shed, boxes of fish laid out in front of it, buyers looking them
         /// over and the auctioneer on his stand; and the stalls along the road.</summary>
-        public static void Market(Transform parent, HarbourState h, Theme th, Color? stallLook, float stallHue)
+        public static AuctionStock Market(Transform parent, HarbourState h, Theme th, Color? stallLook, float stallHue)
         {
             float y = Layout.QuayY;
             int m = Content.MilestonesAt(h.market);
@@ -322,16 +322,7 @@ namespace ReelEmpire.Game
                 for (int r = 0; r < 5; r++) for (int c = 0; c < 3; c++) mb.Box(b + new Vector3(-0.08f, 0.75f - r * 0.38f, -2.6f + c * 2.6f), new Vector3(0.02f, 0.08f, 1.6f - (r + c) % 3 * 0.35f), Palette.Hex(0xE8E4D8));
                 // Boxes of fish on the floor, in rows, some on ice and some still wet from the boats.
                 Color[] catches = { Palette.Hex(0xA9B8C4), Palette.Hex(0xC9864A), Palette.Hex(0x8A9A6A), Palette.Hex(0xD9A0A0) };
-                int rows = m >= 1 ? 4 : 3;
-                for (int r = 0; r < rows; r++)
-                    for (int k = 0; k < 5; k++)
-                    {
-                        var c = new Vector3(64.6f + r * 1.5f + (r >= 3 ? 1.6f : 0), y + 0.4f, 1.2f + k * 2.4f + (r % 2) * 0.6f);
-                        mb.Paint(); mb.Box(c, new Vector3(1.1f, 0.5f, 1.4f), k % 3 == 2 ? Palette.Hex(0xE07A2A) : FishBox); mb.Matte();
-                        mb.Box(c + new Vector3(0, 0.22f, 0), new Vector3(0.98f, 0.06f, 1.28f), Ice);
-                        var col = catches[(r + k) % catches.Length];
-                        for (int f = 0; f < 3; f++) mb.Sphere(c + new Vector3(-0.3f + f * 0.3f, 0.3f, 0), new Vector3(0.12f, 0.07f, 0.48f), 8, col);
-                    }
+                // (the boxes on the floor come and go with the trucks: AuctionStock, below)
                 // A string of lights across the front (25).
                 if (m >= 2)
                 {
@@ -361,6 +352,26 @@ namespace ReelEmpire.Game
                     }
             });
             // Buyers looking the boxes over, more as the market grows; the auctioneer on his stand.
+            // The floor's boxes, one object each so they come and go with the trucks (nearest the shed first).
+            var stockGo = new GameObject("Auction stock"); stockGo.transform.SetParent(parent, false);
+            var stock = stockGo.AddComponent<AuctionStock>();
+            Color[] fish = { Palette.Hex(0xA9B8C4), Palette.Hex(0xC9864A), Palette.Hex(0x8A9A6A), Palette.Hex(0xD9A0A0) };
+            int rows = m >= 1 ? 4 : 3;
+            var cells = new List<Vector3>();
+            for (int r = rows - 1; r >= 0; r--)
+                for (int k = 0; k < 5; k++) cells.Add(new Vector3(64.6f + r * 1.5f + (r >= 3 ? 1.6f : 0), y + 0.4f, 1.2f + k * 2.4f + (r % 2) * 0.6f));
+            for (int i = 0; i < cells.Count; i++)
+            {
+                int r = i / 5, k = i % 5; var col = fish[(r + k) % fish.Length]; bool orange = k % 3 == 2;
+                var box = Models.Built("Stock box", stockGo.transform, mb =>
+                {
+                    mb.Paint(); mb.Box(Vector3.zero, new Vector3(1.1f, 0.5f, 1.4f), orange ? Palette.Hex(0xE07A2A) : FishBox); mb.Matte();
+                    mb.Box(new Vector3(0, 0.22f, 0), new Vector3(0.98f, 0.06f, 1.28f), Ice);
+                    for (int f = 0; f < 3; f++) mb.Sphere(new Vector3(-0.3f + f * 0.3f, 0.3f, 0), new Vector3(0.12f, 0.07f, 0.48f), 8, col);
+                });
+                box.transform.position = cells[i]; box.transform.localScale = Vector3.one * 0.001f;
+                stock.Boxes.Add(box.transform);
+            }
             Figure(parent, 2, new Vector3(x0 + 1.4f, y + 1.4f, z1 - 2.2f), -90);
             var spots = new[] { new Vector3(63.4f, 0, 3.4f), new Vector3(63.6f, 0, 8.6f), new Vector3(66.6f, 0, 6.2f), new Vector3(66.4f, 0, 11.4f), new Vector3(63.2f, 0, 13.4f), new Vector3(68.2f, 0, 2.6f), new Vector3(68.4f, 0, 8.8f) };
             int buyers = 3 + (m >= 1 ? 2 : 0) + (m >= 3 ? 2 : 0);
@@ -374,6 +385,7 @@ namespace ReelEmpire.Game
             Models.Kit("market_stand", parent, new Vector3(61, y, -0.5f), 90, 4.2f, lift, hue);
             Models.Kit("bucket_fish", parent, new Vector3(60.5f, y, 3), 30, 1.6f);
             Models.Kit("flag", parent, new Vector3(62, y, 18), 0, 8f);
+            return stock;
         }
 
         // ---------------------------------------------------------------- the trophy hall's front
@@ -508,24 +520,66 @@ namespace ReelEmpire.Game
         }
     }
 
-    /// <summary>Fish boxes riding a belt from one end to the other while it runs.</summary>
+    /// <summary>Fish boxes riding a belt from the quay to the hall's door while it runs. When fish waits at the hall
+    /// (<see cref="Backlog"/>, 0..1) the belt backs up: more boxes, queued nose to tail at the door and standing still.</summary>
     public sealed class Belt : MonoBehaviour
     {
+        public const int MaxBoxes = 11;
         public Vector3 From, To; public readonly List<Transform> Boxes = new List<Transform>();
         public bool Running = true;
-        float _t;
+        public float Backlog;
+        float _t, _queued; readonly float[] _p = new float[MaxBoxes];
         void Update()
         {
-            if (Running) _t += Time.deltaTime * 0.9f / Mathf.Max(1, (To - From).magnitude);
+            float len = Mathf.Max(1, (To - From).magnitude);
+            bool queue = Backlog > 0.35f;
+            _queued = Mathf.MoveTowards(_queued, queue ? 1 : 0, Time.deltaTime * 0.8f);
+            int flowing = 4, queued = Mathf.Clamp(4 + Mathf.RoundToInt(Backlog * (Boxes.Count - 4)), 4, Boxes.Count);
+            if (Running && !queue) _t += Time.deltaTime * 0.9f / len;
             for (int i = 0; i < Boxes.Count; i++)
             {
-                float p = Mathf.Repeat(_t + i / (float)Boxes.Count, 1f);
                 var b = Boxes[i];
-                bool show = Running || p > 0.05f && p < 0.95f;
+                bool show; float p, k;
+                if (_queued <= 0)
+                {
+                    // Flowing: four boxes evenly spaced, appearing at the quay end and going in at the door.
+                    show = i < flowing;
+                    p = Mathf.Repeat(_t + i / (float)flowing, 1f);
+                    show &= Running || p > 0.05f && p < 0.95f;
+                    k = Mathf.Clamp01(Mathf.Min(p, 1 - p) * 12);
+                    _p[i] = p;
+                }
+                else
+                {
+                    // Backed up: boxes close up nose to tail from the door back toward the quay, shuffling now and then.
+                    show = i < queued;
+                    float slot = 1 - (0.05f + i * 0.86f / len);
+                    _p[i] = Mathf.MoveTowards(_p[i], slot, Time.deltaTime * 0.35f);
+                    p = _p[i] + Mathf.Sin(Time.time * 3 + i) * 0.002f;
+                    k = 1;
+                }
                 if (b.gameObject.activeSelf != show) b.gameObject.SetActive(show);
+                if (!show) continue;
                 b.position = Vector3.Lerp(From, To, p);
-                // Boxes appear at the quay end and go in at the door: scale them in and out at the ends.
-                float k = Mathf.Clamp01(Mathf.Min(p, 1 - p) * 12);
+                b.localScale = Vector3.one * Mathf.Max(0.001f, k);
+            }
+        }
+    }
+
+    /// <summary>The boxes on the auction floor: a truck's load is laid out as it pulls in, and the buyers clear it while
+    /// the truck goes back (<see cref="Stock"/>, 0..1, set by the harbour view from where the trucks are).</summary>
+    public sealed class AuctionStock : MonoBehaviour
+    {
+        public readonly List<Transform> Boxes = new List<Transform>();
+        public float Stock = 0.2f;
+        void Update()
+        {
+            int n = Mathf.RoundToInt(Mathf.Clamp01(Stock) * Boxes.Count);
+            for (int i = 0; i < Boxes.Count; i++)
+            {
+                var b = Boxes[i]; float want = i < n ? 1 : 0;
+                float k = Mathf.MoveTowards(b.localScale.x, want, Time.deltaTime * 4);
+                if (b.gameObject.activeSelf != k > 0.01f) b.gameObject.SetActive(k > 0.01f);
                 b.localScale = Vector3.one * Mathf.Max(0.001f, k);
             }
         }

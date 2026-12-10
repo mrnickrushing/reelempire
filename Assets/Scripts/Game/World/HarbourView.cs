@@ -6,7 +6,10 @@ namespace ReelEmpire.Game
 {
     /// <summary>
     /// Draws the harbour on screen from the simulation: the sea and the land, a pier and a boat per berth, the haulers
-    /// on the quay, the hall with its piles, the trucks and the market. Rebuilt when a berth or a crew member is added.
+    /// on the quay, the hall with its piles, the trucks and the market. Rebuilt when a berth or a crew member is added;
+    /// a milestone redraws only the building that reached it (<see cref="Parts"/>). The chain shows in the scene: boxes
+    /// stack at a berth while its catch waits for the porters, the belt backs up at the hall's door while fish waits,
+    /// and the auction floor fills as a truck unloads and is cleared as it leaves.
     /// </summary>
     public sealed class HarbourView : MonoBehaviour
     {
@@ -20,7 +23,11 @@ namespace ReelEmpire.Game
         readonly List<Transform> _haulLoads = new List<Transform>(), _truckLoads = new List<Transform>();
         readonly List<int> _haulTo = new List<int>();
         Transform _rawPile, _donePile, _smoke, _bonus, _beam;
-        Belt _belt;
+        Belt _belt; AuctionStock _stock;
+        readonly List<List<Transform>> _stacks = new List<List<Transform>>();
+        // The buildings that carry milestone gear, each in its own root so one can be redrawn alone.
+        readonly Dictionary<string, Transform> _parts = new Dictionary<string, Transform>();
+        readonly Dictionary<string, int> _partKeys = new Dictionary<string, int>();
         readonly List<Light> _lamps = new List<Light>();
         Material _glow;
         int _berths = -1, _nHaul = -1, _nTruck = -1; string _harbour;
@@ -75,7 +82,7 @@ namespace ReelEmpire.Game
         void Rebuild()
         {
             for (int i = transform.childCount - 1; i >= 0; i--) Destroy(transform.GetChild(i).gameObject);
-            _boats.Clear(); _crates.Clear(); _haulers.Clear(); _trucks.Clear(); _haulLoads.Clear(); _truckLoads.Clear(); _haulTo.Clear();
+            _boats.Clear(); _crates.Clear(); _haulers.Clear(); _trucks.Clear(); _haulLoads.Clear(); _truckLoads.Clear(); _haulTo.Clear(); _stacks.Clear(); _parts.Clear(); _partKeys.Clear();
             _static = new GameObject("Static").transform; _static.SetParent(transform, false);
             _moving = new GameObject("Moving").transform; _moving.SetParent(transform, false);
             var h = H;
@@ -88,7 +95,7 @@ namespace ReelEmpire.Game
             BuildSea();
             BuildLand();
             for (int i = 0; i < Content.Berths.Length; i++) BuildPier(i, i < h.berths.Count);
-            for (int i = 0; i < h.berths.Count; i++) Facilities.Pier(_static, i, h.berths[i].level);
+
             for (int i = 0; i < h.berths.Count; i++)
             {
                 _boats.Add(Scenery.Boat(i, _moving).transform);
@@ -96,6 +103,7 @@ namespace ReelEmpire.Game
                 if (paint != null) foreach (var r in _boats[i].GetComponentsInChildren<MeshRenderer>()) if (r.sharedMaterial == Materials.Kit) r.sharedMaterial = Materials.KitTint(Tint(paint), paint.Hue);
                 Life.Wake(_boats[i], Layout.BoatLength(i));
                 var crate = Scenery.Crate(_moving); crate.transform.position = Layout.Crate(i); _crates.Add(crate.transform);
+                _stacks.Add(Stack(i));
             }
             for (int i = 0; i < h.haulers.Count; i++)
             {
@@ -107,12 +115,10 @@ namespace ReelEmpire.Game
                 var t = Scenery.Truck(_moving).transform; _trucks.Add(t);
                 var load = t.Find("Load"); _truckLoads.Add(load);
             }
-            _belt = Facilities.Hall(_static, h, Theme.For(h.id));
-            Facilities.Quay(_static, h);
+            Parts(h, false);
             _rawPile = Scenery.Pile(_static, new Color(0.62f, 0.7f, 0.76f)).transform; _rawPile.position = new Vector3(12.2f, Layout.QuayY, -3.2f);
             _donePile = Scenery.Pile(_static, new Color(0.86f, 0.62f, 0.3f)).transform; _donePile.position = new Vector3(31.4f, Layout.QuayY, -1.2f);
             _bonus = (Models.Kit("chest", _moving, Vector3.zero, 0, 2.6f) ?? Scenery.Crate(_moving)).transform; _bonus.gameObject.SetActive(false);
-            Facilities.Market(_static, h, Theme.For(h.id), Scenery.MarketLook, Scenery.MarketHue);
             Landmarks.Build(_static, h.id);
             Facilities.Museum(_static, Theme.For(h.id));
             Scenery.Surroundings(_static, h.id);
@@ -123,6 +129,70 @@ namespace ReelEmpire.Game
             // Life: gulls over the water, the lighthouse's beam (the hall makes its own smoke).
             if (!Theme.For(h.id).Ice) Life.Gulls(_moving, 5, h.id.GetHashCode());
             if (S.WorkLevel(h, "lamp") > 0) Life.LighthouseBeam(_static, new Vector3(3, Layout.QuayY + 15.2f, 62));      // the lamp is one of the works
+        }
+
+        /// <summary>The buildings with milestone gear: the hall (and its lines), the quay, the auction and each pier. Each
+        /// is drawn in its own root; with <paramref name="changed"/> only those whose milestones moved are drawn again,
+        /// with a burst of gold where they stand, instead of the whole harbour.</summary>
+        void Parts(HarbourState h, bool changed)
+        {
+            var th = Theme.For(h.id);
+            void Part(string id, int key, Vector3 at, System.Action<Transform> build)
+            {
+                int was; Transform root;
+                if (_partKeys.TryGetValue(id, out was) && was == key) return;
+                if (_parts.TryGetValue(id, out root) && root != null) Destroy(root.gameObject);
+                root = new GameObject(id).transform; root.SetParent(_static, false);
+                _parts[id] = root; _partKeys[id] = key;
+                build(root);
+                if (changed) Sparkle(at);
+            }
+            Part("Hall", h.goodsOwned * 31 + Content.MilestonesAt(h.hall), Layout.HallCentre + Vector3.up * 6, r => _belt = Facilities.Hall(r, h, th));
+            Part("Quay", Content.MilestonesAt(h.dock), new Vector3(6, Layout.QuayY + 3, 0), r => Facilities.Quay(r, h));
+            Part("Market", Content.MilestonesAt(h.market), Layout.MarketCentre + Vector3.up * 5, r => _stock = Facilities.Market(r, h, th, Scenery.MarketLook, Scenery.MarketHue));
+            for (int i = 0; i < h.berths.Count; i++) { int k = i; Part("Pier " + i, Content.MilestonesAt(h.berths[i].level), new Vector3(-4, Layout.QuayY + 2, Layout.BerthZ(i)), r => Facilities.Pier(r, k, h.berths[k].level)); }
+            _gearKey = GearKey(h);
+        }
+
+        /// <summary>A burst of gold where a building has just gained its gear.</summary>
+        void Sparkle(Vector3 at)
+        {
+            var go = new GameObject("Sparkle"); go.transform.SetParent(_moving, false); go.transform.position = at;
+            var ps = go.AddComponent<ParticleSystem>(); ps.Stop();
+            var m = ps.main; m.loop = false; m.duration = 1; m.startLifetime = new ParticleSystem.MinMaxCurve(0.8f, 1.5f); m.startSpeed = new ParticleSystem.MinMaxCurve(4, 9);
+            m.startSize = new ParticleSystem.MinMaxCurve(0.35f, 0.9f); m.gravityModifier = 0.6f; m.simulationSpace = ParticleSystemSimulationSpace.World; m.maxParticles = 60;
+            m.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.85f, 0.3f), new Color(1f, 0.97f, 0.75f));
+            var e = ps.emission; e.rateOverTime = 0; e.SetBursts(new[] { new ParticleSystem.Burst(0, 48) });
+            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Hemisphere; sh.radius = 3;
+            var col = ps.colorOverLifetime; col.enabled = true;
+            var g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(1, 0.6f), new GradientAlphaKey(0, 1) });
+            col.color = g;
+            go.GetComponent<ParticleSystemRenderer>().sharedMaterial = Life.Puff(true);
+            ps.Play();
+            Destroy(go, 3);
+        }
+
+        /// <summary>The boxes that stack up beside a berth's crate while its catch waits for the porters: two rows of
+        /// three, filled one by one as the deck fills.</summary>
+        List<Transform> Stack(int berth)
+        {
+            var list = new List<Transform>();
+            var at = Layout.Crate(berth) + new Vector3(2.0f, 0, 0.2f);
+            for (int i = 0; i < 6; i++)
+            {
+                int layer = i / 3, k = i % 3; bool orange = (berth + i) % 4 == 3;
+                var box = Models.Built("Waiting box", _moving, mb =>
+                {
+                    mb.Paint(); mb.Box(Vector3.zero, new Vector3(0.8f, 0.42f, 0.95f), orange ? Palette.Hex(0xE07A2A) : Palette.Hex(0x2F7FC0)); mb.Matte();
+                    mb.Box(new Vector3(0, 0.2f, 0), new Vector3(0.7f, 0.06f, 0.85f), Palette.Hex(0xEAF6FC));
+                    mb.Sphere(new Vector3(0.06f, 0.25f, 0), new Vector3(0.11f, 0.07f, 0.34f), 8, Palette.Hex(0xA9B8C4));
+                });
+                box.transform.position = at + new Vector3((k - 1) * 0.0f + layer * 0.06f, 0.21f + layer * 0.44f, (k - 1) * 1.0f + layer * 0.5f);
+                box.transform.rotation = Quaternion.Euler(0, (i * 37) % 9 - 4, 0);
+                box.transform.localScale = Vector3.one * 0.001f;
+                list.Add(box.transform);
+            }
+            return list;
         }
 
         /// <summary>Lamps along the quay and by the market, lit at dusk, and the lighthouse's turning beam.</summary>
@@ -255,7 +325,8 @@ namespace ReelEmpire.Game
         {
             var s = S; if (s == null) return;
             var h = H;
-            if (h.id != _harbour || S.ChristmasSeason != _xmas || h.berths.Count != _berths || h.haulers.Count != _nHaul || h.trucks.Count != _nTruck || WorksKey(h) != _worksKey || GearKey(h) != _gearKey) Rebuild();
+            if (h.id != _harbour || S.ChristmasSeason != _xmas || h.berths.Count != _berths || h.haulers.Count != _nHaul || h.trucks.Count != _nTruck || WorksKey(h) != _worksKey) Rebuild();
+            else if (GearKey(h) != _gearKey) Parts(h, true);      // a milestone: only that building is drawn again
             else if ((_lookIn -= Time.unscaledDeltaTime) <= 0 || _lookNow) { _lookIn = 0.5f; _lookNow = false; if (LookKey() != _lookKey) Rebuild(); }
             float time = Time.time;
             // Dusk: the lamps come on one after another, and the lighthouse starts to turn.
@@ -287,6 +358,14 @@ namespace ReelEmpire.Game
                 t.rotation = Quaternion.Slerp(t.rotation, Quaternion.Euler(Mathf.Sin(time * 1.1f + i) * 2.5f, yaw, Mathf.Sin(time * 0.9f + i * 2) * 3f), 1 - Mathf.Exp(-6 * Time.deltaTime));
                 float fill = (float)System.Math.Min(1, b.crate / s.DeckOf(h, i));
                 _crates[i].localScale = Vector3.one * (fill <= 0 ? 0.001f : Mathf.Lerp(0.6f, 1.5f, fill));
+                // Boxes stack beside it as the catch waits: when the boats outpace the porters, every berth fills up.
+                var stack = _stacks[i]; int boxes = fill <= 0.12f ? 0 : Mathf.Clamp(Mathf.CeilToInt((fill - 0.12f) / 0.88f * 6), 1, 6);
+                for (int k = 0; k < stack.Count; k++)
+                {
+                    float want = k < boxes ? 1 : 0, now = Mathf.MoveTowards(stack[k].localScale.x, want, Time.deltaTime * 5);
+                    if (stack[k].gameObject.activeSelf != now > 0.01f) stack[k].gameObject.SetActive(now > 0.01f);
+                    stack[k].localScale = Vector3.one * Mathf.Max(0.001f, now);
+                }
             }
 
             for (int i = 0; i < _haulers.Count; i++)
@@ -330,7 +409,25 @@ namespace ReelEmpire.Game
             double cap = s.PileCap(h);
             _rawPile.localScale = Vector3.one * (h.raw <= 0 ? 0.001f : Mathf.Lerp(0.5f, 1.6f, (float)System.Math.Min(1, h.raw / cap)));
             _donePile.localScale = Vector3.one * (h.done <= 0 ? 0.001f : Mathf.Lerp(0.5f, 1.8f, (float)System.Math.Min(1, h.done / cap)));
-            if (_belt != null) _belt.Running = h.raw > 0 || HaulersBusy(h);
+            if (_belt != null)
+            {
+                _belt.Running = h.raw > 0 || HaulersBusy(h);
+                // Backed up: a hall that can't keep up with what the porters bring, and fish waiting at its door.
+                bool slow = h.goods > 0 && s.HallRate(h) < s.Flow(h, true) * 0.98;
+                _belt.Backlog = slow ? Mathf.Clamp01((float)(h.raw / System.Math.Max(1, cap)) * 1.6f) : 0;
+            }
+            if (_stock != null)
+            {
+                // The auction floor: a truck's load laid out as it pulls in, cleared by the buyers while it drives back.
+                float stock = 0.15f;
+                for (int i = 0; i < h.trucks.Count; i++)
+                {
+                    var c = h.trucks[i]; if (!c.busy) continue;
+                    float p = c.t / Content.TruckRound;
+                    stock += p < 0.48f ? 0 : p < 0.56f ? (p - 0.48f) / 0.08f : p < 0.62f ? 1 : Mathf.Max(0, 1 - (p - 0.62f) / 0.3f);
+                }
+                _stock.Stock = Mathf.Clamp01(stock * 0.75f);
+            }
         }
 
         static bool HaulersBusy(HarbourState h) { foreach (var c in h.haulers) if (c.busy) return true; return false; }
