@@ -721,7 +721,14 @@ namespace ReelEmpire.Game
             y = Heading(y, "YOUR ACCOUNT");
             // Sign in with Apple, iCloud and Game Center are Apple's: Android shows where its purchases live instead.
             if (Android)
+            {
                 y = Entry(y, Ui.Ic("cart"), Ui.Ink, "Your purchases", "Kept with the Google account that made them: they come back on any device signed in to it.", "RESTORE", Ui.Blue, () => Store.Restore(msg => { Toast(msg); again(); }));
+                if (GoogleAccount.SignedIn)
+                    y = Entry(y, Ui.Ic("user"), Ui.Ink, "Signed in with Google", "Your purchases are tied to your Google Account.", "SIGN OUT", Ui.Off, () => { GoogleAccount.SignOut(); Toast("Signed out"); again(); });
+                else if (GoogleAccount.Supported)
+                    y = Entry(y, Ui.Ic("user"), Ui.Ink, "Sign in with Google", "Optional. Ties your purchases to your Google Account so they follow you to a new phone.", "SIGN IN", Ui.Ink,
+                        () => GoogleAccount.SignIn(GameRoot.Instance, (ok, msg) => { if (ok) { Toast("Signed in"); GameRoot.Instance.Save(); } else if (msg != null) Toast(msg); again(); }));
+            }
             else if (!AppleAccount.SignedIn)
                 y = Entry(y, Ui.Ic("user"), Ui.Ink, "Sign in with Apple", "Ties your purchases to your account so they follow you to a new phone.", AppleAccount.Supported ? "SIGN IN" : "ON IPHONE", Ui.Ink,
                     AppleAccount.Supported ? (Action)(() => AppleAccount.SignIn((ok, msg) => { Toast(ok ? "Signed in" : msg ?? "Not signed in"); if (ok) GameRoot.Instance.Save(); again(); })) : null);
@@ -777,6 +784,7 @@ namespace ReelEmpire.Game
                         if (withApple && !revoked && Hud.Instance != null)
                             Hud.Instance.Toast("To also remove Reel Empire from Sign in with Apple: iPhone Settings > your name > Sign-In & Security.");
                     });
+                    GoogleAccount.SignOut();
                     Telemetry.Forget(); GameCenter.Forget();
                     _screen = Page.None;
                     GameRoot.Instance.Restart();
