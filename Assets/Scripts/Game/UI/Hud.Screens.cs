@@ -771,7 +771,13 @@ namespace ReelEmpire.Game
                     : "Every harbour, the species book and your gems are erased from this device and from your iCloud, and you are signed out. This can't be undone.") + "\n\nThings bought once (not gems) can be restored from the shop.",
                 "DELETE", Ui.Coral, () =>
                 {
-                    AppleAccount.SignOut(); Telemetry.Forget(); GameCenter.Forget();
+                    bool withApple = AppleAccount.SignedIn && !Android && !Application.isEditor;
+                    AppleAccount.RevokeAndSignOut(revoked =>
+                    {
+                        if (withApple && !revoked && Hud.Instance != null)
+                            Hud.Instance.Toast("To also remove Reel Empire from Sign in with Apple: iPhone Settings > your name > Sign-In & Security.");
+                    });
+                    Telemetry.Forget(); GameCenter.Forget();
                     _screen = Page.None;
                     GameRoot.Instance.Restart();
                     if (CloudSave.ErasePending && Hud.Instance != null)
