@@ -76,6 +76,28 @@ namespace ReelEmpire.Game
             done(true, null);
         }
 
+        /// <summary>Delete account: gets a one-time authorization code for the Apple ID signed in here and has the
+        /// server revoke Sign in with Apple with it; this device is signed out at once either way. then(true) only when
+        /// Apple confirmed the game was removed from the Apple ID.</summary>
+        public static void RevokeAndSignOut(Action<bool> then)
+        {
+#if UNITY_IOS
+            if (_auth != null && SignedIn)
+            {
+                string user = UserId;
+                SignOut();      // on this device straight away; the revoke below only reports how it went
+                _auth.QuickLogin(credential =>
+                {
+                    var apple = credential as IAppleIDCredential;
+                    bool same = apple != null && apple.User == user && apple.AuthorizationCode != null && apple.AuthorizationCode.Length > 0;
+                    Telemetry.RevokeApple(same ? System.Text.Encoding.UTF8.GetString(apple.AuthorizationCode) : null, then);
+                }, error => then(false));
+                return;
+            }
+#endif
+            SignOut(); then(false);
+        }
+
         public static void SignOut()
         {
             PlayerPrefs.DeleteKey(UserKey);

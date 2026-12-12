@@ -49,11 +49,57 @@ namespace ReelEmpire.Game
         public static void Forget()
         {
             if (Instance == null) return;
+            // The server deletes what this install sent as well; the old id is kept (ForgetKey) until it says so.
+            PlayerPrefs.SetString(ForgetKey, Instance._user);
+            Instance.StartCoroutine(Instance.ForgetOnServer());
             Instance._queue.Clear();
             PlayerPrefs.DeleteKey(QueueKey);
             PlayerPrefs.SetString(IdKey, Guid.NewGuid().ToString("N"));
             PlayerPrefs.Save();
             Instance._user = Hash(PlayerPrefs.GetString(IdKey) + Salt);
+        }
+
+        const string ForgetKey = "telemetry.forget";
+        static string Base { get { return Endpoint.Replace("/v1/events", ""); } }
+
+        /// <summary>Asks the server to delete an earlier id's events (after Delete account; again at launch until done).</summary>
+        IEnumerator ForgetOnServer()
+        {
+            string user = PlayerPrefs.GetString(ForgetKey, "");
+            if (user.Length != 64 || Application.isEditor) yield break;
+            using (var req = new UnityWebRequest(Base + "/v1/forget", "POST"))
+            {
+                req.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes("{\"user\":\"" + user + "\"}"));
+                req.downloadHandler = new DownloadHandlerBuffer();
+                req.SetRequestHeader("Content-Type", "application/json");
+                req.timeout = 12;
+                yield return req.SendWebRequest();
+                bool settled = req.responseCode == 200 || req.responseCode == 422;
+                if (settled && PlayerPrefs.GetString(ForgetKey, "") == user) { PlayerPrefs.DeleteKey(ForgetKey); PlayerPrefs.Save(); }
+            }
+        }
+
+        /// <summary>Delete account: gives the server Apple's authorization code so it can end Sign in with Apple.
+        /// then(true) when Apple confirmed.</summary>
+        public static void RevokeApple(string authorizationCode, Action<bool> then)
+        {
+            if (Instance == null || Application.isEditor || string.IsNullOrEmpty(authorizationCode)) { then(false); return; }
+            Instance.StartCoroutine(Instance.Revoke(authorizationCode, then));
+        }
+
+        [Serializable] sealed class RevokeBody { public string authorizationCode; }
+
+        IEnumerator Revoke(string authorizationCode, Action<bool> then)
+        {
+            using (var req = new UnityWebRequest(Base + "/v1/apple/revoke", "POST"))
+            {
+                req.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(JsonUtility.ToJson(new RevokeBody { authorizationCode = authorizationCode })));
+                req.downloadHandler = new DownloadHandlerBuffer();
+                req.SetRequestHeader("Content-Type", "application/json");
+                req.timeout = 12;
+                yield return req.SendWebRequest();
+                then(req.responseCode == 200);
+            }
         }
 
         static bool Active { get { return !Application.isEditor && Endpoint.Length > 0 && Sharing; } }
@@ -80,6 +126,7 @@ namespace ReelEmpire.Game
             var saved = PlayerPrefs.GetString(QueueKey, "");
             if (saved.Length > 0 && Sharing) _queue.AddRange(saved.Split('\n'));
             PlayerPrefs.DeleteKey(QueueKey);
+            StartCoroutine(ForgetOnServer());   // a Delete account the server hasn't confirmed yet
             _sittingStart = Time.realtimeSinceStartup;
         }
 
