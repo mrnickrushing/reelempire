@@ -54,11 +54,19 @@ namespace ReelEmpire.Game
         public static void Start()
         {
             var s = Current;
-            if (AppleAccount.SignedIn) s.Identify(AppleAccount.UserId);
+            if (Account() != null) s.Identify(Account());
             AppleAccount.Changed -= OnAccount; AppleAccount.Changed += OnAccount;
+            GoogleAccount.Changed -= OnAccount; GoogleAccount.Changed += OnAccount;
         }
 
-        static void OnAccount() { Current.Identify(AppleAccount.SignedIn ? AppleAccount.UserId : null); }
+        /// <summary>The signed-in account purchases are kept under: Google's on Android, Apple's elsewhere; null for none.</summary>
+        static string Account()
+        {
+            if (Application.platform == RuntimePlatform.Android) return GoogleAccount.SignedIn ? GoogleAccount.StoreUser : null;
+            return AppleAccount.SignedIn ? AppleAccount.UserId : null;
+        }
+
+        static void OnAccount() { Current.Identify(Account()); }
 
         /// <summary>The test store is in use (the Editor): purchases are pretend.</summary>
         public static bool Testing { get { return Current is TestStore; } }

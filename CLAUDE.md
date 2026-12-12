@@ -181,3 +181,10 @@ Tools/unity-capture.sh out.png 8
 
 Keep `com.unity.pipeline` out of the committed `Packages/manifest.json`; don't commit `Packages/packages-lock.json`.
 Only one Unity Editor open at a time on this machine.
+
+- **Sign in with Google (Android, optional)**: `Platform/GoogleAccount.cs` + `Plugins/Android/HarbourGoogle.java`
+  (Credential Manager; the game polls `outcome()` from a coroutine on `GameRoot`; libraries in
+  `Editor/GoogleIdentityDependencies.xml`). `Store.Account()` picks Google's id on Android, Apple's elsewhere.
+  `ClientId` is the OAuth web client "Reel Empire sign-in (web)" in Google Cloud project `rushingtech-reel-games`.
+  Delete everything signs out of it. The stats worker's `/v1/apple/revoke` needs the secrets `SIWA_TEAM_ID`,
+  `SIWA_KEY_ID`, `SIWA_PRIVATE_KEY`; `/v1/forget` deletes an install's statistics.
