@@ -285,7 +285,7 @@ namespace ReelEmpire.Game
             if (TrophyHall.Open && _hallBar != null) { CloseHall(); return; }
             if (AnglingOpen) { CloseAngling(); return; }
             if (SheetOpen) { CloseSheet(); return; }
-            AskHeadAshore();
+            if (Application.platform == RuntimePlatform.Android || Application.isEditor) AskHeadAshore();   // iOS apps never quit themselves
         }
 
         /// <summary>Back with nothing open on the harbour: ask before going, so a stray press doesn't drop the player
@@ -308,8 +308,7 @@ namespace ReelEmpire.Game
             }, "STAY");
         }
 
-        // Collect last: the welcome-back card has no other way out, and its takings are the player's either way.
-        static readonly string[] WayOut = { "X", "Close", "No", "Later", "Back", "Collect" };
+        static readonly string[] WayOut = { "X", "Close", "No", "Later", "Back" };
 
         /// <summary>Presses the first live ✕ / Close / No / Back button under <paramref name="root"/>.</summary>
         static bool PressWayOut(Transform root)
