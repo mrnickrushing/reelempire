@@ -3,7 +3,7 @@ Build a fishing empire in Reel Empire, an idle fishing tycoon game. Start with o
 Catch fish, haul them up the dock, clean and pack them in the hall, and sell them at the market. Hire skippers so the harbour runs by itself, come back to a full till, and sail on to bigger waters with bigger fish.
 
 NO FORCED ADS
-Crew chests and a daily gift come free on a timer. An ad only plays when you ask for one: to double your takings while you were away, or for a Tide Boost.
+Crew chests and a daily gift come free on a timer. An ad only plays when you ask for one: to double your takings while you were away, for a Tide Boost or for a repair wrench.
 
 THE WHOLE HARBOUR ON ONE SCREEN
 • Boats, dock hands, the processing hall and the market trucks, all at work in a bright 3D harbour
@@ -12,8 +12,8 @@ THE WHOLE HARBOUR ON ONE SCREEN
 
 96 SPECIES TO CATCH
 • A species book for every water, from Bluegill to the Greenland Shark
-• Some fish only bite at night, in the rain, in a storm or in one season
-• Cast a line yourself: every species fights in its own way
+• Some fish wait for night, rain, a storm or their season
+• Cast a line yourself: hooked fish run, dart and dig in, and the rare ones fight hardest
 • Mount your rare catches in the trophy hall for a lasting bonus
 
 RUN IT YOUR WAY
@@ -30,10 +30,9 @@ ALWAYS SOMETHING NEW
 
 YOUR HARBOUR, EVERYWHERE
 • Earn while you're away
-• Your save is backed up with Google Play Games
-• Purchases restore through your Google Play account
+• One-time upgrades restore through your Google Play account
 
-If you like idle games, fishing games, tycoon games or relaxing business builders, Reel Empire brings them together: a fishing simulator, an idle harbour tycoon and a species collection in one, a few minutes at a time or all evening.
+Reel Empire is a relaxing fishing simulator and idle harbour tycoon, with a species book to fill: play a few minutes at a time or all evening.
 
 Reel Empire is free to play. It offers optional in-app purchases: gems, one-time upgrades kept for good, and a Season Pass. Crew chests show their odds before you open one.
 

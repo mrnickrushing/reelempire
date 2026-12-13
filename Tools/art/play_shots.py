@@ -17,7 +17,7 @@ FREDOKA = os.path.join(REPO, "Assets", "Resources", "Fonts", "Fredoka-SemiBold.t
 
 CATCH = [   # (App Store shot, headline, the line under it)
     (1, "BUILD A FISHING EMPIRE", "Boats, dock, hall and market, all at work in one bright harbour"),
-    (3, "96 SPECIES TO CATCH", "Some only bite at night, in the rain, in a storm or in one season"),
+    (3, "96 SPECIES TO CATCH", "Some wait for night, rain, a storm or their season"),
     (6, "SIX WATERS TO OPEN", "From Stillwater Lake to the Arctic, each with its own fish"),
     (2, "UPGRADE EVERY BOAT", "Levels 10, 25, 50 and 100 double a berth"),
     (4, "SIGN ON A CREW", "Twelve hands, each with a boost. Put your best on duty"),
