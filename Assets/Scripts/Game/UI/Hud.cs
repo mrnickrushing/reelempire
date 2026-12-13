@@ -148,7 +148,8 @@ namespace ReelEmpire.Game
         void Update()
         {
             var s = S; if (s == null) return;
-            // Android's back button (Escape on a keyboard; the Input System reports it as the escape key).
+            // Android's back button (Escape on a keyboard; the Input System reports it as the escape key). Keep
+            // androidPredictiveBackSupport at 0: with it on, Android 13+ closes the game before Unity sees back.
             var keys = UnityEngine.InputSystem.Keyboard.current;
             if (keys != null && keys.escapeKey.wasPressedThisFrame) Back();
             var h = H;
@@ -283,10 +284,32 @@ namespace ReelEmpire.Game
             if (_tryBar != null) { PressWayOut(_tryBar); return; }
             if (TrophyHall.Open && _hallBar != null) { CloseHall(); return; }
             if (AnglingOpen) { CloseAngling(); return; }
-            if (SheetOpen) CloseSheet();
+            if (SheetOpen) { CloseSheet(); return; }
+            AskHeadAshore();
         }
 
-        static readonly string[] WayOut = { "X", "Close", "No", "Back" };
+        /// <summary>Back with nothing open on the harbour: ask before going, so a stray press doesn't drop the player
+        /// out. Going sends the game behind the home screen (Android's own back would close it).</summary>
+        void AskHeadAshore()
+        {
+            Confirm("HEAD ASHORE?", "The boats keep fishing while you're away, and the harbour is saved.", "LEAVE", Ui.Coral, () =>
+            {
+                GameRoot.Instance.Save();
+#if UNITY_ANDROID && !UNITY_EDITOR
+                try
+                {
+                    using (var up = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                    using (var act = up.GetStatic<AndroidJavaObject>("currentActivity"))
+                        if (act.Call<bool>("moveTaskToBack", true)) return;
+                }
+                catch (Exception e) { Debug.LogWarning("ashore: " + e.Message); }
+#endif
+                Application.Quit();
+            }, "STAY");
+        }
+
+        // Collect last: the welcome-back card has no other way out, and its takings are the player's either way.
+        static readonly string[] WayOut = { "X", "Close", "No", "Later", "Back", "Collect" };
 
         /// <summary>Presses the first live ✕ / Close / No / Back button under <paramref name="root"/>.</summary>
         static bool PressWayOut(Transform root)
