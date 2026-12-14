@@ -54,15 +54,17 @@ namespace ReelEmpire.Game
         public static void Start()
         {
             var s = Current;
-            if (Account() != null) s.Identify(Account());
+            // Every launch, signed in or not: a log-out still owed when the game last closed is carried out now.
+            s.Identify(Account());
             AppleAccount.Changed -= OnAccount; AppleAccount.Changed += OnAccount;
             GoogleAccount.Changed -= OnAccount; GoogleAccount.Changed += OnAccount;
         }
 
-        /// <summary>The signed-in account purchases are kept under: Google's on Android, Apple's elsewhere; null for none.</summary>
+        /// <summary>The signed-in account purchases are kept under, Google's or Apple's on either platform (one at a
+        /// time); null for none.</summary>
         static string Account()
         {
-            if (Application.platform == RuntimePlatform.Android) return GoogleAccount.SignedIn ? GoogleAccount.StoreUser : null;
+            if (GoogleAccount.SignedIn) return GoogleAccount.StoreUser;
             return AppleAccount.SignedIn ? AppleAccount.UserId : null;
         }
 
@@ -209,6 +211,7 @@ namespace ReelEmpire.Game
         {
             public override void CustomerInfoReceived(Purchases.CustomerInfo info)
             {
+                if (Switching) return;      // mid-switch it may still be the outgoing account's; the switch delivers
                 if (GameRoot.Sim != null && GameRoot.Sim.HasPendingPurchases) ReelEmpire.Game.Store.Deliver(ToReceipts(info));
             }
         }
@@ -275,41 +278,58 @@ namespace ReelEmpire.Game
 
         public void Receipts(Action<List<StoreReceipt>> done)
         {
-            if (!_booted) { done(null); return; }
+            if (!_booted || Switching) { done(null); return; }
+            int era = _era;
             _purchases.GetCustomerInfo((info, error) =>
             {
                 if (error != null) { Debug.LogWarning("[RevenueCat] customer info: " + error.Message); done(null); return; }
+                if (era != _era || Switching) { done(null); return; }     // the account changed while RevenueCat answered
                 done(ToReceipts(info));
             });
         }
+
+        // RevenueCat keeps one answer slot per call: one switch at a time, and the newest wish is carried out after it.
+        string _wanted; bool _switching;
+        int _era;                   // moves on with every change of account: answers asked for before it are dropped
+        static bool Switching;      // _switching, for the listener
 
         public void Identify(string appUserId)
         {
             if (!_booted) { _pendingUser = appUserId; _hasPendingUser = true; return; }
             _hasPendingUser = false;
+            _wanted = appUserId;
+            _era++;
+            if (_switching) return;
+            _switching = Switching = true;
+            Action after = () => { _switching = Switching = false; if (_wanted != appUserId) Identify(_wanted); };
             if (!string.IsNullOrEmpty(appUserId))
                 _purchases.LogIn(appUserId, (info, created, error) =>
                 {
+                    bool stale = _wanted != appUserId;     // signed out, switched or deleted while RevenueCat answered
+                    after();
                     if (error != null) { Debug.LogWarning("[RevenueCat] log in: " + error.Message); return; }
+                    if (stale) return;
                     // Receipts first: a pack bought here and still owed is paid in full before ownership comes back.
                     ReelEmpire.Game.Store.Deliver(ToReceipts(info));
                     if (GameRoot.Sim != null && GameRoot.Sim.RestoreOwned(info.AllPurchasedProductIdentifiers) > 0) GameRoot.Instance.Save();   // one-time purchases follow the account
                 });
             else
-                _purchases.GetCustomerInfo((current, e) =>
-                {
-                    // Logging out an account that was never logged in is an error in RevenueCat: only leave a named one.
-                    if (e != null || current == null || current.OriginalAppUserId == null || current.OriginalAppUserId.StartsWith("$RCAnonymousID")) return;
-                    _purchases.LogOut((info, error) => { if (error != null) Debug.LogWarning("[RevenueCat] log out: " + error.Message); });
-                });
+            {
+                // Logging out an anonymous user is an error in RevenueCat: only leave a named one (the current user,
+                // not the original id, which stays anonymous after aliasing).
+                if (_purchases.IsAnonymous()) { after(); return; }
+                _purchases.LogOut((info, error) => { after(); if (error != null) Debug.LogWarning("[RevenueCat] log out: " + error.Message); });
+            }
         }
 
         public void Restore(Action<int> done)
         {
-            if (!_booted) { done(-1); return; }
+            if (!_booted || Switching) { done(-1); return; }
+            int era = _era;
             _purchases.RestorePurchases((info, error) =>
             {
                 if (error != null) { Debug.LogWarning("[RevenueCat] restore: " + error.Message); done(-1); return; }
+                if (era != _era || Switching || GameRoot.Sim == null) { done(-1); return; }   // signed out, switched or deleted meanwhile
                 ReelEmpire.Game.Store.Deliver(ToReceipts(info));      // purchases still owed are paid before ownership is restored
                 done(GameRoot.Sim.RestoreOwned(info.AllPurchasedProductIdentifiers));
             });

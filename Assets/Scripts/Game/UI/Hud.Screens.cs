@@ -719,21 +719,24 @@ namespace ReelEmpire.Game
             y = Entry(y, Ui.Ic("chart"), Ui.Ink, "Anonymous play statistics", (Telemetry.Sharing ? "On" : "Off") + ": where players get stuck. Nothing about you, no tracking.", Telemetry.Sharing ? "TURN OFF" : "TURN ON", Ui.Blue, () => { Telemetry.Sharing = !Telemetry.Sharing; again(); });
 
             y = Heading(y, "YOUR ACCOUNT");
-            // Sign in with Apple, iCloud and Game Center are Apple's: Android shows where its purchases live instead.
             if (Android)
-            {
                 y = Entry(y, Ui.Ic("cart"), Ui.Ink, "Your purchases", "Kept with the Google account that made them: they come back on any device signed in to it.", "RESTORE", Ui.Blue, () => Store.Restore(msg => { Toast(msg); again(); }));
-                if (GoogleAccount.SignedIn)
-                    y = Entry(y, Ui.Ic("user"), Ui.Ink, "Signed in with Google", "Your purchases are tied to your Google Account.", "SIGN OUT", Ui.Off, () => { GoogleAccount.SignOut(); Toast("Signed out"); again(); });
-                else if (GoogleAccount.Supported)
-                    y = Entry(y, Ui.Ic("user"), Ui.Ink, "Sign in with Google", "Optional. Ties your purchases to your Google Account so they follow you to a new phone.", "SIGN IN", Ui.Ink,
-                        () => GoogleAccount.SignIn(GameRoot.Instance, (ok, msg) => { if (ok) { Toast("Signed in"); GameRoot.Instance.Save(); } else if (msg != null) Toast(msg); again(); }));
-            }
-            else if (!AppleAccount.SignedIn)
-                y = Entry(y, Ui.Ic("user"), Ui.Ink, "Sign in with Apple", "Ties your purchases to your account so they follow you to a new phone.", AppleAccount.Supported ? "SIGN IN" : "ON IPHONE", Ui.Ink,
-                    AppleAccount.Supported ? (Action)(() => AppleAccount.SignIn((ok, msg) => { Toast(ok ? "Signed in" : msg ?? "Not signed in"); if (ok) GameRoot.Instance.Save(); again(); })) : null);
+            // Both sign-ins on both kinds of phone, the phone's own first; one at a time.
+            if (GoogleAccount.SignedIn)
+                y = Entry(y, Ui.Ic("user"), Ui.Ink, "Signed in with Google", "Your purchases are tied to your Google Account.", "SIGN OUT", Ui.Off, () => { GoogleAccount.SignOut(); Toast("Signed out"); again(); });
+            else if (AppleAccount.SignedIn)
+                y = Entry(y, Ui.Ic("user"), Ui.Ink, "Signed in with Apple", "Your purchases are tied to your Apple account.", "SIGN OUT", Ui.Off, () => { AppleAccount.SignOut(); Toast("Signed out"); again(); });
             else
-                y = Entry(y, Ui.Ic("user"), Ui.Ink, "Signed in with Apple", "Your purchases are tied to your account.", "SIGN OUT", Ui.Off, () => { AppleAccount.SignOut(); Toast("Signed out"); again(); });
+                for (int turn = 0; turn < 2; turn++)
+                {
+                    bool google = (turn == 0) == Android;
+                    if (google && GoogleAccount.Supported)
+                        y = Entry(y, Ui.Ic("user"), Ui.Ink, "Sign in with Google", "Optional. Ties your purchases to your Google Account so they follow you to a new phone, iPhone or Android.", "SIGN IN", Ui.Ink,
+                            () => GoogleAccount.SignIn(GameRoot.Instance, (ok, msg) => { if (ok) { Toast("Signed in"); GameRoot.Instance.Save(); } else if (msg != null) Toast(msg); again(); }));
+                    else if (!google && AppleAccount.Supported)
+                        y = Entry(y, Ui.Ic("user"), Ui.Ink, "Sign in with Apple", "Optional. Ties your purchases to your Apple account so they follow you to a new phone, iPhone or Android.", "SIGN IN", Ui.Ink,
+                            () => AppleAccount.SignIn((ok, msg) => { if (ok || msg != null) Toast(ok ? "Signed in" : msg); if (ok) GameRoot.Instance.Save(); again(); }));
+                }
             y = Entry(y, Ui.Ic("user"), Ui.Ink, "Harbour master: " + (string.IsNullOrEmpty(s.State.playerName) ? "(no name yet)" : s.State.playerName), "The name on your harbour.", "RENAME", Ui.Blue, AskName);
             if (Android)
             {
@@ -774,15 +777,17 @@ namespace ReelEmpire.Game
 
         void AskDelete()
         {
-            Confirm("DELETE EVERYTHING?", (Android ? "Every harbour, the species book and your gems are erased from this device and from your Google Play Games save. This can't be undone."
+            Confirm("DELETE EVERYTHING?", (Android ? "Every harbour, the species book and your gems are erased from this device and from your Google Play Games save" + (GoogleAccount.SignedIn || AppleAccount.SignedIn ? ", and you are signed out" : "") + ". This can't be undone."
                     : "Every harbour, the species book and your gems are erased from this device and from your iCloud, and you are signed out. This can't be undone.") + "\n\nThings bought once (not gems) can be restored from the shop.",
                 "DELETE", Ui.Coral, () =>
                 {
-                    bool withApple = AppleAccount.SignedIn && !Android && !Application.isEditor;
+                    bool withApple = AppleAccount.SignedIn && !Application.isEditor;
                     AppleAccount.RevokeAndSignOut(revoked =>
                     {
                         if (withApple && !revoked && Hud.Instance != null)
-                            Hud.Instance.Toast("To also remove Reel Empire from Sign in with Apple: iPhone Settings > your name > Sign-In & Security.");
+                            Hud.Instance.Toast(AppleAccount.ThroughBrowser
+                                ? "To also remove Reel Empire from Sign in with Apple: account.apple.com > Sign-In and Security > Sign in with Apple."
+                                : "To also remove Reel Empire from Sign in with Apple: iPhone Settings > your name > Sign-In & Security.");
                     });
                     GoogleAccount.SignOut();
                     Telemetry.Forget(); GameCenter.Forget();

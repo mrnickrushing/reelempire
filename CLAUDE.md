@@ -182,6 +182,15 @@ Tools/unity-capture.sh out.png 8
 Keep `com.unity.pipeline` out of the committed `Packages/manifest.json`; don't commit `Packages/packages-lock.json`.
 Only one Unity Editor open at a time on this machine.
 
+- **Both sign-ins on iPhone and Android** (one at a time; `Store.Account()` takes whichever is linked). Apple on
+  Android: `AppleAccount` (the `UNITY_ANDROID` part) opens Apple's page for the Services ID `com.rushingtech.reel.signin`
+  with state/nonce hashed from a key in PlayerPrefs `apple.berth.key`; the stats worker's `/v1/apple/berth` checks the
+  token, trades the code for a refresh token and holds both ten minutes (D1 `apple_berths`, migration
+  `Tools/stats-worker/migrations/0001_apple_berths.sql`); the browser comes back through `reelempire://berth` (manifest)
+  and the game unloads the answer at `/v1/apple/unload`. Delete account revokes it with the refresh token
+  (`Telemetry.RevokeAppleWeb`, retried at launch). Google on iPhone: `GoogleAccount.PhoneClientId` (iOS OAuth client),
+  `Plugins/iOS/HarbourGoogleWindow.mm` (ASWebAuthenticationSession, polled each frame), PKCE in `AskOnPhone`.
+  RevenueCat log in/out runs one at a time (`RevenueCatStore.Identify`). Worker tests: `node --test` in `Tools/stats-worker`.
 - **Sign in with Google (Android, optional)**: `Platform/GoogleAccount.cs` + `Plugins/Android/HarbourGoogle.java`
   (Credential Manager; the game polls `outcome()` from a coroutine on `GameRoot`; libraries in
   `Editor/GoogleIdentityDependencies.xml`). `Store.Account()` picks Google's id on Android, Apple's elsewhere.

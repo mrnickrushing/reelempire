@@ -15,3 +15,14 @@ CREATE TABLE IF NOT EXISTS events (
 CREATE INDEX IF NOT EXISTS events_type ON events(type, received);
 CREATE INDEX IF NOT EXISTS events_user ON events(user, received);
 CREATE INDEX IF NOT EXISTS events_step ON events(step_index);
+
+CREATE TABLE IF NOT EXISTS apple_berths (
+  state   TEXT    NOT NULL,
+  token   TEXT    NOT NULL,
+  nonce   TEXT    NOT NULL,
+  given   TEXT    NOT NULL DEFAULT '',
+  refresh TEXT    NOT NULL DEFAULT '',   -- Apple's refresh token, so Delete account can end the sign-in
+  at      INTEGER NOT NULL,
+  PRIMARY KEY (state, token)
+);
+CREATE INDEX IF NOT EXISTS apple_berths_at ON apple_berths (at);

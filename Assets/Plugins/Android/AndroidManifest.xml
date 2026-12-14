@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Custom main manifest (ProjectSetup turns it on). Unity's template for Application Entry = Activity, plus the
-     notification permission Android 13+ asks for (Reminders.cs). The game registers no URL scheme on iOS, so there is
-     no deep link here either. The advertising ID permission that Google Mobile Ads merges in is removed: adverts are
+     notification permission Android 13+ asks for (Reminders.cs). One link, Android only: reelempire://berth brings
+     the answer to Sign in with Apple back from the browser (AppleAccount.cs). The advertising ID permission that Google Mobile Ads merges in is removed: adverts are
      non-personalised, and the privacy policy promises no advertising identifier (Play Console: "uses advertising ID": No). -->
 <manifest
     xmlns:android="http://schemas.android.com/apk/res/android"
@@ -18,6 +18,12 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="reelempire" android:host="berth" />
             </intent-filter>
             <meta-data android:name="unityplayer.UnityActivity" android:value="true" />
         </activity>
