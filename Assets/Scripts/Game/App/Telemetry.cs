@@ -60,7 +60,8 @@ namespace ReelEmpire.Game
         }
 
         const string ForgetKey = "telemetry.forget";
-        static string Base { get { return Endpoint.Replace("/v1/events", ""); } }
+        /// <summary>The worker's address (Sign in with Apple on Android goes through it too).</summary>
+        public static string Base { get { return Endpoint.Replace("/v1/events", ""); } }
 
         /// <summary>Asks the server to delete an earlier id's events (after Delete account; again at launch until done).</summary>
         IEnumerator ForgetOnServer()
@@ -88,6 +89,52 @@ namespace ReelEmpire.Game
         }
 
         [Serializable] sealed class RevokeBody { public string authorizationCode; }
+        [Serializable] sealed class WebRevokeBody { public string refreshToken; }
+        const string WebRevokeKey = "re_apple_web_revoke";      // owed until Apple confirms; one token a line
+        bool _revokingWeb;
+
+        /// <summary>Delete account for a player who signed in with Apple on Android: the worker ends the sign-in with the
+        /// refresh token Apple gave for it. Kept until Apple confirms, and sent again at later launches. then(true) when
+        /// Apple confirmed.</summary>
+        public static void RevokeAppleWeb(string refreshToken, Action<bool> then)
+        {
+            if (string.IsNullOrEmpty(refreshToken)) { then(false); return; }
+            string owed = PlayerPrefs.GetString(WebRevokeKey, "");
+            if (Array.IndexOf(owed.Split('\n'), refreshToken) < 0) PlayerPrefs.SetString(WebRevokeKey, owed.Length > 0 ? owed + "\n" + refreshToken : refreshToken);
+            PlayerPrefs.Save();
+            if (Instance == null || Application.isEditor) { then(false); return; }
+            Instance.StartCoroutine(Instance.RevokeWeb(then));
+        }
+
+        IEnumerator RevokeWeb(Action<bool> then)
+        {
+            if (_revokingWeb || Application.isEditor) { then?.Invoke(false); yield break; }    // the run under way sends them all
+            _revokingWeb = true;
+            var tried = new HashSet<string>();
+            string token;
+            // One at a time, reading the list afresh each time, so a token added while this runs is sent too.
+            while ((token = Array.Find(PlayerPrefs.GetString(WebRevokeKey, "").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries), t => !tried.Contains(t))) != null)
+            {
+                tried.Add(token);
+                using (var req = new UnityWebRequest(Base + "/v1/apple/revoke", "POST"))
+                {
+                    req.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(JsonUtility.ToJson(new WebRevokeBody { refreshToken = token })));
+                    req.downloadHandler = new DownloadHandlerBuffer();
+                    req.SetRequestHeader("Content-Type", "application/json");
+                    req.timeout = 12;
+                    yield return req.SendWebRequest();
+                    if (req.responseCode == 200 || req.responseCode == 422)     // done, or a token the server can't use
+                    {
+                        var left = new List<string>(PlayerPrefs.GetString(WebRevokeKey, "").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries));
+                        left.Remove(token);
+                        if (left.Count > 0) PlayerPrefs.SetString(WebRevokeKey, string.Join("\n", left)); else PlayerPrefs.DeleteKey(WebRevokeKey);
+                        PlayerPrefs.Save();
+                    }
+                }
+            }
+            _revokingWeb = false;
+            then?.Invoke(PlayerPrefs.GetString(WebRevokeKey, "").Length == 0);
+        }
 
         IEnumerator Revoke(string authorizationCode, Action<bool> then)
         {
@@ -127,6 +174,7 @@ namespace ReelEmpire.Game
             if (saved.Length > 0 && Sharing) _queue.AddRange(saved.Split('\n'));
             PlayerPrefs.DeleteKey(QueueKey);
             StartCoroutine(ForgetOnServer());   // a Delete account the server hasn't confirmed yet
+            StartCoroutine(RevokeWeb(null));    // and an Android Apple sign-in it hasn't ended yet
             _sittingStart = Time.realtimeSinceStartup;
         }
 

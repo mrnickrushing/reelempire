@@ -6,6 +6,15 @@
 // Delete account (Hud.Screens AskDelete):
 //   POST /v1/forget        {"user": "<the install's hashed id>"}    removes every event that id sent
 //   POST /v1/apple/revoke  {"authorizationCode": "..."}             ends Sign in with Apple for the game with Apple
+//   POST /v1/apple/revoke  {"refreshToken": "..."}                  the same, for a sign-in made on Android (below)
+//
+// Sign in with Apple on Android (Game/Platform/AppleAccount.cs): the game opens Apple's page for the Services ID
+// com.rushingtech.reel.signin. Apple posts its answer to
+//   POST /v1/apple/berth   (form)   the identity token is checked against Apple's keys, the code traded for a refresh
+//                                   token (kept only to end the sign-in on Delete account), and both held ten minutes;
+//                                   the page sends the browser back to reelempire://berth?state=... and nothing else
+//   POST /v1/apple/unload  {"key": "<43 chars>"}   the phone that started it takes the answer: state = SHA-256(key),
+//                                   and the token's nonce must be SHA-256("nonce:" + key). {token, given, refresh} or 404.
 // Revoking needs three secrets from a Sign in with Apple key that covers the bundle id: SIWA_TEAM_ID, SIWA_KEY_ID,
 // SIWA_PRIVATE_KEY (the .p8). Unset: 503 {"revoked": false}, and the game points the player at iPhone Settings.
 
@@ -19,6 +28,8 @@ export default {
     if (url.pathname === "/v1/health") return new Response("ok");
     if (url.pathname === "/v1/forget") return forget(req, env);
     if (url.pathname === "/v1/apple/revoke") return revokeApple(req, env);
+    if (url.pathname === "/v1/apple/berth") return berth(req, env);
+    if (url.pathname === "/v1/apple/unload") return unload(req, env);
     if (url.pathname !== "/v1/events") return new Response("not found", { status: 404 });
     if (req.method !== "POST") return new Response("POST only", { status: 405 });
 
@@ -46,6 +57,7 @@ export default {
   },
 
   async scheduled(_event, env) {
+    await clearBerths(env);
     await env.DB.prepare("DELETE FROM events WHERE received < ?").bind(new Date(Date.now() - 365 * 86400e3).toISOString()).run();
   },
 };
@@ -71,14 +83,20 @@ async function forget(req, env) {
 async function revokeApple(req, env) {
   const body = await small(req);
   const code = body && typeof body.authorizationCode === "string" ? body.authorizationCode : "";
-  if (code.length < 8 || code.length > 1024) return answer(422, { revoked: false });
+  const held = body && typeof body.refreshToken === "string" ? body.refreshToken : "";
+  if ((code.length < 8 || code.length > 1024) && (held.length < 8 || held.length > 1024)) return answer(422, { revoked: false });
   if (!env.SIWA_TEAM_ID || !env.SIWA_KEY_ID || !env.SIWA_PRIVATE_KEY) return answer(503, { revoked: false });
   try {
-    const secret = await appleSecret(env);
+    const client = held ? WEB_CLIENT : BUNDLE_ID;
+    const secret = await appleSecret(env, client);
     const send = (path, params) => fetch("https://appleid.apple.com" + path, {
       method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ client_id: BUNDLE_ID, client_secret: secret, ...params }).toString(),
+      body: new URLSearchParams({ client_id: client, client_secret: secret, ...params }).toString(),
     });
+    if (held) {
+      const gone = await send("/auth/revoke", { token: held, token_type_hint: "refresh_token" });
+      return answer(gone.ok ? 200 : 502, { revoked: gone.ok });
+    }
     const exchange = await send("/auth/token", { grant_type: "authorization_code", code });
     const refresh = exchange.ok ? (await exchange.json()).refresh_token : null;
     if (typeof refresh !== "string" || refresh.length === 0) return answer(502, { revoked: false });
@@ -90,14 +108,106 @@ async function revokeApple(req, env) {
 }
 
 // Apple's "client secret": a five-minute JWT signed ES256 with the Sign in with Apple key.
-async function appleSecret(env) {
+async function appleSecret(env, client = BUNDLE_ID) {
   const enc = v => (typeof v === "string" ? btoa(v) : btoa(String.fromCharCode(...new Uint8Array(v)))).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
   const der = Uint8Array.from(atob(String(env.SIWA_PRIVATE_KEY).replace(/-{5}[^-]+-{5}/g, "").replace(/\s/g, "")), ch => ch.charCodeAt(0));
   const key = await crypto.subtle.importKey("pkcs8", der, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
   const now = Math.floor(Date.now() / 1000);
   const unsigned = enc(JSON.stringify({ alg: "ES256", kid: env.SIWA_KEY_ID })) + "." +
-    enc(JSON.stringify({ iss: env.SIWA_TEAM_ID, sub: BUNDLE_ID, aud: "https://appleid.apple.com", iat: now, exp: now + 300 }));
+    enc(JSON.stringify({ iss: env.SIWA_TEAM_ID, sub: client, aud: "https://appleid.apple.com", iat: now, exp: now + 300 }));
   return unsigned + "." + enc(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(unsigned)));
+}
+
+// ---- Sign in with Apple on Android ----
+
+const WEB_CLIENT = "com.rushingtech.reel.signin";
+const BERTH_SECONDS = 600;
+const KEY = /^[A-Za-z0-9_-]{43}$/;
+const unb64 = s => { const t = s.replace(/-/g, "+").replace(/_/g, "/"); return Uint8Array.from(atob(t + "===".slice((t.length + 3) % 4)), ch => ch.charCodeAt(0)); };
+const claimsIn = part => { try { return JSON.parse(new TextDecoder().decode(unb64(part))); } catch { return null; } };
+const hashed = async text => btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))))
+  .replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+const clearBerths = env => env.DB.prepare("DELETE FROM apple_berths WHERE at < ?").bind(Math.floor(Date.now() / 1000) - BERTH_SECONDS).run();
+
+let keyRing = null, keyRingAt = 0;
+// Claims of an identity token Apple signed for the Services ID that hasn't expired; else null.
+async function signedByApple(jwt) {
+  if (typeof jwt !== "string" || jwt.length > 4096) return null;
+  const [h, b, sig] = jwt.split(".");
+  const head = h && claimsIn(h), claims = b && claimsIn(b);
+  if (!sig || !head || !claims || head.alg !== "RS256") return null;
+  if (claims.iss !== "https://appleid.apple.com" || claims.aud !== WEB_CLIENT || !(claims.exp > Date.now() / 1000) || typeof claims.sub !== "string") return null;
+  for (const refetch of [false, true]) {
+    if (refetch || !keyRing || Date.now() - keyRingAt > 3600e3) {
+      const r = await fetch("https://appleid.apple.com/auth/keys");
+      if (!r.ok) return null;
+      keyRing = (await r.json()).keys || []; keyRingAt = Date.now();
+    }
+    const jwk = keyRing.find(k => k.kid === head.kid);
+    if (!jwk) continue;
+    try {
+      const key = await crypto.subtle.importKey("jwk", { kty: "RSA", n: jwk.n, e: jwk.e, alg: "RS256", ext: true }, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+      return (await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, unb64(sig), new TextEncoder().encode(h + "." + b))) ? claims : null;
+    } catch { return null; }
+  }
+  return null;
+}
+
+// Apple's refresh token for the code, if the worker has its key and the answer is for the same Apple user; else "".
+async function refreshFor(env, code, sub) {
+  if (!code || code.length > 1024 || !env.SIWA_TEAM_ID || !env.SIWA_KEY_ID || !env.SIWA_PRIVATE_KEY) return "";
+  try {
+    const r = await fetch("https://appleid.apple.com/auth/token", {
+      method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ client_id: WEB_CLIENT, client_secret: await appleSecret(env, WEB_CLIENT), grant_type: "authorization_code",
+        code, redirect_uri: "https://reelempire-stats.mrnickrushing.workers.dev/v1/apple/berth" }).toString(),
+    });
+    if (!r.ok) return "";
+    const got = await r.json();
+    const who = typeof got.id_token === "string" ? claimsIn(got.id_token.split(".")[1] || "") : null;
+    return who && who.sub === sub && typeof got.refresh_token === "string" ? got.refresh_token : "";
+  } catch { return ""; }
+}
+
+async function berth(req, env) {
+  if (req.method !== "POST") return new Response("POST only", { status: 405 });
+  const text = await req.text();
+  if (text.length > 16384) return new Response("too large", { status: 413 });
+  await clearBerths(env);
+  const form = new URLSearchParams(text);
+  const state = KEY.test(form.get("state") || "") ? form.get("state") : "";
+  let outcome = "failed";
+  if (form.get("error") === "user_cancelled_authorize") outcome = "cancelled";
+  else if (state) {
+    const claims = await signedByApple(form.get("id_token"));
+    if (claims && typeof claims.nonce === "string") {
+      let given = "";
+      try { given = String(JSON.parse(form.get("user") || "{}")?.name?.firstName ?? "").slice(0, 40); } catch { given = ""; }
+      const refresh = await refreshFor(env, form.get("code"), claims.sub);
+      await env.DB.prepare("INSERT INTO apple_berths (state, token, nonce, given, refresh, at) VALUES (?, ?, ?, ?, ?, ?) " +
+        "ON CONFLICT (state, token) DO UPDATE SET refresh = excluded.refresh WHERE apple_berths.refresh = ''")
+        .bind(state, form.get("id_token"), claims.nonce, given, refresh, Math.floor(Date.now() / 1000)).run();
+      outcome = "ok";
+    }
+  }
+  const back = "reelempire://berth?state=" + state + (outcome === "ok" ? "" : "&amp;error=" + outcome);
+  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="refresh" content="0;url=${back}"><title>Reel Empire</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-content:center;text-align:center;background:linear-gradient(#0b4f6c,#063246);color:#fff;font:18px system-ui,sans-serif}a{display:inline-block;margin-top:16px;padding:13px 30px;border-radius:30px;background:#ffc53d;color:#3a2600;font-weight:700;text-decoration:none}</style>
+</head><body><p>Back to the harbour&hellip;</p><p><a href="${back}">Open Reel Empire</a></p></body></html>`,
+    { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" } });
+}
+
+async function unload(req, env) {
+  const body = await small(req);
+  if (!body || typeof body.key !== "string" || !KEY.test(body.key)) return answer(422, { error: "bad key" });
+  const now = Math.floor(Date.now() / 1000);
+  // Left in place until it lapses: a phone whose connection dropped asks again with the key only it holds.
+  const row = await env.DB.prepare("SELECT token, given, refresh FROM apple_berths WHERE state = ? AND nonce = ? AND at >= ? ORDER BY at DESC LIMIT 1")
+    .bind(await hashed(body.key), await hashed("nonce:" + body.key), now - BERTH_SECONDS).first();
+  const claims = row ? claimsIn(row.token.split(".")[1] || "") : null;      // Apple's signature was checked on arrival
+  if (!claims || !(claims.exp > now)) return answer(404, { error: "nothing waiting" });
+  return answer(200, { token: row.token, given: row.given, refresh: row.refresh });
 }
 
 function check(e) {
