@@ -701,6 +701,17 @@ namespace ReelEmpire.Game
         /// save is backed up to Google Play Games instead.</summary>
         static bool Android { get { return Application.platform == RuntimePlatform.Android; } }
 
+        /// <summary>The words sent with Tell a friend: both store pages, so a friend on either kind of phone can get it.</summary>
+        string Invitation
+        {
+            get
+            {
+                string name = S.State.playerName;
+                return (string.IsNullOrEmpty(name) ? "I've been running a fishing harbour" : name + " has been running a fishing harbour")
+                    + " in Reel Empire. Come and cast a line!\niPhone and iPad: https://apps.apple.com/app/id6834551337\nAndroid: " + PlayWebUrl;
+            }
+        }
+
         const string PrivacyUrl = "https://mrnickrushing.github.io/reelempire/privacy.html", SupportUrl = "https://mrnickrushing.github.io/reelempire/support.html";
 
         void ShowSettings()
@@ -756,6 +767,7 @@ namespace ReelEmpire.Game
             y = Heading(y, "MORE");
             y = Entry(y, Ui.Ic("compass"), Ui.Ink, "How it works", "Every part of the game explained, and what opens next.", "READ", Ui.Blue, () => Open(Page.Guide));
             y = Entry(y, Ui.Art("star"), Color.white, "Enjoying Reel Empire?", "Rate it on " + Store.StoreName + ".", "RATE", Ui.Gold, OpenStoreReview);
+            y = Entry(y, Ui.Ic("gift"), Ui.Ink, "Tell a friend", "Send a friend the link to Reel Empire.", "SHARE", Ui.Green, () => Share.Text(Invitation));
             y = Entry(y, Ui.Ic("lock"), Ui.Ink, "Privacy policy", "What the game keeps and what it never does.", "READ", Ui.Blue, () => Application.OpenURL(PrivacyUrl));
             y = Entry(y, Ui.Ic("bell"), Ui.Ink, "Help and support", "Questions, problems, a purchase that went wrong.", "OPEN", Ui.Blue, () => Application.OpenURL(SupportUrl));
             y = Entry(y, Ui.Ic("medal"), Ui.Ink, "Credits", "The free models, fonts, icons and sounds this game is built with.", "SHOW", Ui.Blue, ShowCredits);

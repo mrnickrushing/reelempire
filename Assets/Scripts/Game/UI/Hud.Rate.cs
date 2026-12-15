@@ -1,82 +1,106 @@
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace ReelEmpire.Game
 {
     /// <summary>
-    /// Asking for an App Store rating, once: after a milestone level (12 stars and up, nothing else on screen) a small
-    /// card asks "Enjoying Reel Empire?". RATE IT brings up Apple's own rating sheet; either answer means it never
-    /// asks again on this device. Settings keeps a Rate row that opens the App Store page. On Android both open the
-    /// game's Google Play page (the Play Store app, else the website).
+    /// Asking for a rating. After a milestone level (12 stars and up, nothing else on screen) the store's own prompt is
+    /// requested: Apple's rating sheet on iPhone and iPad, Google Play's in-app review on Android (Plugins/Android/
+    /// HarbourReview.java). There is no card of the game's own in front of it (App Review 5.6.1), and the store decides
+    /// whether it actually shows. At most three requests, at least 120 days apart. Settings keeps a Rate row that opens
+    /// the store page itself.
     /// </summary>
     public sealed partial class Hud
     {
-        const string RateAskedPref = "re_rate_asked";
-        const int RateFromStars = 12;
+        const string RateTimesPref = "re_rate_times", RateLastPref = "re_rate_last", RateOldPref = "re_rate_asked";
+        const int RateFromStars = 12, RateMaxTimes = 3;
+        const double RateGapDays = 120;
         public const string ReviewUrl = "https://apps.apple.com/app/id6834551337?action=write-review";
         public const string PlayMarketUrl = "market://details?id=com.rushingtech.reel", PlayWebUrl = "https://play.google.com/store/apps/details?id=com.rushingtech.reel";
 
         float _rateIn = -1;
-        RectTransform _rateCard;
+        float _rateWaiting = -1;   // Android: seconds left to hear whether Play launched its review flow
 
-        static bool RateAsked { get { return PlayerPrefs.GetInt(RateAskedPref, 0) == 1; } }
+        static double NowDays { get { return (System.DateTime.UtcNow - new System.DateTime(2026, 1, 1)).TotalDays; } }
 
-        static void MarkRateAsked() { PlayerPrefs.SetInt(RateAskedPref, 1); PlayerPrefs.Save(); }
+        static bool RateDue
+        {
+            get
+            {
+                // Earlier versions asked once with a card of their own: that counts as the first time, starting now.
+                if (PlayerPrefs.GetInt(RateOldPref, 0) == 1 && !PlayerPrefs.HasKey(RateTimesPref))
+                {
+                    PlayerPrefs.DeleteKey(RateOldPref);
+                    MarkRateAsked();
+                }
+                if (PlayerPrefs.GetInt(RateTimesPref, 0) >= RateMaxTimes) return false;
+                string last = PlayerPrefs.GetString(RateLastPref, "");
+                double then;
+                return last.Length == 0 || !double.TryParse(last, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out then) || NowDays - then >= RateGapDays;
+            }
+        }
+
+        static void MarkRateAsked()
+        {
+            PlayerPrefs.SetInt(RateTimesPref, PlayerPrefs.GetInt(RateTimesPref, 0) + 1);
+            PlayerPrefs.SetString(RateLastPref, NowDays.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+            PlayerPrefs.Save();
+        }
 
         /// <summary>A good moment just happened (a milestone level): ask once the screen is clear again.</summary>
         void RateSoon()
         {
-            if (RateAsked || S.Stars < RateFromStars) return;
+            if (!RateDue || S.Stars < RateFromStars) return;
             _rateIn = 2.5f;
         }
 
         void UpdateRate()
         {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if (_rateWaiting >= 0)
+            {
+                int state = PlayReviewState();
+                if (state == 1) { _rateWaiting = -1; MarkRateAsked(); }
+                else if (state < 0 || (_rateWaiting -= Time.unscaledDeltaTime) < 0) _rateWaiting = -1;   // not counted
+            }
+#endif
             if (_rateIn < 0) return;
             if (ModalOpen || SheetOpen || ScreenOpen) return;      // wait for cards and the sheet to be out of the way
             if ((_rateIn -= Time.unscaledDeltaTime) > 0) return;
             _rateIn = -1;
-            if (RateAsked) return;
-            MarkRateAsked();
-            ShowRateCard();
+            if (!RateDue) return;
+            RequestRating();
         }
 
-        void ShowRateCard()
-        {
-            _rateCard = Ui.Img("Rate", _root, new Color(0.05f, 0.15f, 0.25f, 0.6f)).rectTransform;
-            _rateCard.Fill(); _rateCard.GetComponent<Image>().raycastTarget = true;
-            var box = Ui.ArtImg("Box", _rateCard, "panel", Color.white, 60).rectTransform;
-            box.Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(920, 520));
-            var star = Ui.ArtImg("Star", box, "star", Color.white, 0); star.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -10), new Vector2(150, 150));
-            Ui.Label("T", box, "ENJOYING REEL EMPIRE?", 58, Ui.Ink).rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -96), new Vector2(840, 80));
-            Ui.Label("B", box, "If you like running your harbour, a quick rating on " + Store.StoreName + " helps other players find it.", 36, Ui.Dim, TextAnchor.UpperCenter, false)
-                .rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -190), new Vector2(800, 160));
-            var yes = Ui.Button("Yes", box, "RATE IT", Ui.Green, () => { CloseRateCard(); RequestRating(); }, 46);
-            ((RectTransform)yes.transform).Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(210, 50), new Vector2(400, 120));
-            var no = Ui.Button("No", box, "NO THANKS", Ui.Off, CloseRateCard, 46);
-            ((RectTransform)no.transform).Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-210, 50), new Vector2(400, 120));
-            Sfx.Play("open");
-        }
-
-        void CloseRateCard()
-        {
-            if (_rateCard != null) Destroy(_rateCard.gameObject);
-            _rateCard = null;
-        }
-
-        /// <summary>Apple's in-app rating sheet (the App Store page where that isn't available).</summary>
-        static void RequestRating()
+        /// <summary>The store's own rating prompt. Counted only once it was really put up: at once on iOS, on Android when
+        /// Play says its flow was launched (polled in <see cref="UpdateRate"/>).</summary>
+        void RequestRating()
         {
 #if UNITY_IOS && !UNITY_EDITOR
-            if (UnityEngine.iOS.Device.RequestStoreReview()) return;
+            if (UnityEngine.iOS.Device.RequestStoreReview()) MarkRateAsked();
+#elif UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
+                using (var review = new AndroidJavaClass("com.rushingtech.reel.HarbourReview"))
+                    review.CallStatic("ask", activity);
+                _rateWaiting = 30f;
+            }
+            catch (System.Exception e) { Debug.LogWarning("[Rate] " + e.Message); }
 #endif
-            OpenReviewPage();
         }
 
-        /// <summary>The Settings row: straight to the App Store's review page.</summary>
+#if UNITY_ANDROID && !UNITY_EDITOR
+        static int PlayReviewState()
+        {
+            try { using (var review = new AndroidJavaClass("com.rushingtech.reel.HarbourReview")) return review.CallStatic<int>("state"); }
+            catch (System.Exception) { return -1; }
+        }
+#endif
+
+        /// <summary>The Settings row: straight to the store's review page.</summary>
         static void OpenStoreReview()
         {
-            MarkRateAsked();
             OpenReviewPage();
         }
 

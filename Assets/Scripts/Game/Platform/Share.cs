@@ -5,13 +5,38 @@ using UnityEngine;
 
 namespace ReelEmpire.Game
 {
-    /// <summary>Shares what is on screen (a record catch's card) through the iPhone's share sheet, or Android's
+    /// <summary>Shares what is on screen (a record catch's card), or an invitation (<see cref="Text"/>), through the iPhone's share sheet, or Android's
     /// (ACTION_SEND). Elsewhere it saves the picture to the game's folder and says where.</summary>
     public static class Share
     {
 #if UNITY_IOS && !UNITY_EDITOR
         [DllImport("__Internal")] static extern void REShareImage(string path, string text);
 #endif
+
+        /// <summary>The share sheet with words only (Settings: Tell a friend).</summary>
+        public static void Text(string text)
+        {
+#if UNITY_IOS && !UNITY_EDITOR
+            REShareImage(null, text);
+#elif UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
+                using (var intent = new AndroidJavaObject("android.content.Intent", "android.intent.action.SEND"))
+                {
+                    Chain(intent, "setType", "text/plain");
+                    Chain(intent, "putExtra", "android.intent.extra.TEXT", text);
+                    using (var intents = new AndroidJavaClass("android.content.Intent"))
+                    using (var chooser = intents.CallStatic<AndroidJavaObject>("createChooser", intent, "Tell a friend"))
+                        activity.Call("startActivity", chooser);
+                }
+            }
+            catch (System.Exception e) { Debug.LogWarning("[Share] " + e.Message); }
+#else
+            GUIUtility.systemCopyBuffer = text;
+#endif
+        }
 
         /// <summary>Waits for the frame to be drawn, saves it, then opens the share sheet with <paramref name="text"/>.</summary>
         public static IEnumerator Screen(string text, System.Action<string> done = null)
