@@ -757,6 +757,11 @@ namespace ReelEmpire.Game
                 else
                     y = Entry(y, Ui.Ic("globe"), Ui.Ink, "Google Play Games save", "Off: sign in to keep your harbours safe and take them to a new phone.", "SIGN IN", Ui.Blue,
                         () => PlayCloud.SignIn(ok => { if (ok) Telemetry.Log("Account.signedIn", ("Account.with", "playGames")); Toast(ok ? "Signed in" : "Couldn't sign in to Google Play Games"); again(); }));
+                if (PlayCloud.SignedIn)
+                {
+                    y = Entry(y, Ui.Ic("trophy"), Ui.Ink, "Leaderboards", "Earnings, species, stars and the heaviest fish, under your Google Play Games name.", "OPEN", Ui.Blue, GameCenter.Blocked == null ? (Action)GameCenter.ShowBoards : () => Toast(GameCenter.Blocked));
+                    y = Entry(y, Ui.Ic("medal"), Ui.Ink, "Google Play Games achievements", "Every award you earn here is kept on your Play Games profile.", "OPEN", Ui.Blue, GameCenter.Blocked == null ? (Action)GameCenter.ShowAchievements : () => Toast(GameCenter.Blocked));
+                }
             }
             else
             {
