@@ -23,7 +23,8 @@ public final class HarbourReview {
                 manager.requestReviewFlow().addOnCompleteListener(task -> {
                     if (!task.isSuccessful()) { sState = -1; return; }
                     ReviewInfo info = task.getResult();
-                    manager.launchReviewFlow(activity, info).addOnCompleteListener(done -> sState = done.isSuccessful() ? 1 : -1);
+                    sState = 1;   // counted as Play is handed the card, so leaving mid-review still counts it
+                    manager.launchReviewFlow(activity, info);
                 });
             } catch (Throwable ignored) {
                 sState = -1;
