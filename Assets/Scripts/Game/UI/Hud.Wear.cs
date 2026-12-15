@@ -31,10 +31,11 @@ namespace ReelEmpire.Game
             var wi = Ui.Img("W", card, Ui.Ink); wi.sprite = Ui.Ic("wrench"); wi.preserveAspect = true; wi.rectTransform.Place(new Vector2(0, 0), new Vector2(0, 0), new Vector2(60, 190), new Vector2(54, 54));
             var wn = Ui.Label("WN", card, "x " + s.State.wrenches, 40, Ui.Ink, TextAnchor.MiddleLeft); wn.rectTransform.Place(new Vector2(0, 0), new Vector2(0, 0), new Vector2(124, 190), new Vector2(160, 54));
             bool ad = s.AdOffered(AdReward.Wrench) && Ads.Ready;
+            if (ad) Ads.Offered(AdReward.Wrench);
             var watch = Ui.Button("Ad", card, ad ? "FREE: WATCH AN AD" : "FROM GIFTS AND ORDERS", ad ? Ui.Green : Ui.Off, () =>
             {
                 if (!ad) { Toast("Wrenches come with the day's gift and with every order you fill."); return; }
-                Ads.Show(ok =>
+                Ads.Show(AdReward.Wrench, ok =>
                 {
                     if (ok && S.WrenchByAd()) { Sfx.Play("star", 0.7f); Haptics.Success(); Toast("+1 wrench"); GameRoot.Instance.Save(); }
                     else if (!ok) Toast("The ad wasn't finished, so there's no wrench.");

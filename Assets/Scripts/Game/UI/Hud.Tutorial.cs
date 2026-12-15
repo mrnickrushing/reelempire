@@ -31,7 +31,7 @@ namespace ReelEmpire.Game
         };
         const string LastCoached = "berth3";
 
-        RectTransform _coach; Text _coachText; string _coachFor;
+        RectTransform _coach; Text _coachText; string _coachFor, _coachCounted;
 
         void BuildTutorial()
         {
@@ -57,9 +57,9 @@ namespace ReelEmpire.Game
             var p = Portrait(card, 220); p.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(50, 20), p.rectTransform.sizeDelta);
             var t = Ui.Label("T", card, "I'm <b>Marta</b>. This old jetty on Stillwater Lake is yours now, and so is the rowboat.\n\nCatch fish, sell them, and we'll build this place into a fishing empire.", 34, Ui.Ink, TextAnchor.UpperLeft, false);
             t.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(300, -96), new Vector2(590, 280));
-            var go = Ui.Button("Go", card, "LET'S FISH!", Ui.Green, () => { S.State.tutorialStep = 1; CloseCard(); GameRoot.Instance.Save(); }, 46);
+            var go = Ui.Button("Go", card, "LET'S FISH!", Ui.Green, () => { S.State.tutorialStep = 1; Telemetry.Log("Tutorial.started"); CloseCard(); GameRoot.Instance.Save(); }, 46);
             ((RectTransform)go.transform).Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(120, 40), new Vector2(420, 116));
-            var skip = Ui.Button("Skip", card, "SKIP", Ui.Off, () => { S.State.tutorialStep = 2; CloseCard(); GameRoot.Instance.Save(); }, 30);
+            var skip = Ui.Button("Skip", card, "SKIP", Ui.Off, () => { S.State.tutorialStep = 2; Telemetry.Log("Tutorial.skipped", ("Tutorial.at", "welcome")); CloseCard(); GameRoot.Instance.Save(); }, 30);
             ((RectTransform)skip.transform).Place(new Vector2(0, 0), new Vector2(0, 0), new Vector2(50, 50), new Vector2(170, 80));
         }
 
@@ -71,7 +71,7 @@ namespace ReelEmpire.Game
                 var bubble = Ui.ArtImg("Bubble", _coach, "plate", Color.white, 36); bubble.rectTransform.Fill(); bubble.rectTransform.offsetMin = new Vector2(110, 0);
                 _coachText = Ui.Label("T", bubble.transform, "", 29, Ui.Ink, TextAnchor.MiddleLeft, false); _coachText.rectTransform.Fill(); _coachText.rectTransform.offsetMin = new Vector2(66, 16); _coachText.rectTransform.offsetMax = new Vector2(-62, -8);
                 var p = Portrait(_coach, 164); p.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0), p.rectTransform.sizeDelta);
-                var x = Ui.Button("X", bubble.transform, "✕", Ui.Off, () => { S.State.tutorialStep = 2; GameRoot.Instance.Save(); }, 24);
+                var x = Ui.Button("X", bubble.transform, "✕", Ui.Off, () => { Telemetry.Log("Tutorial.skipped", ("Tutorial.at", _coachFor ?? "coach")); S.State.tutorialStep = 2; GameRoot.Instance.Save(); }, 24);
                 ((RectTransform)x.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-8, -6), new Vector2(54, 54));
             }
             _coachText.text = text;
@@ -88,6 +88,7 @@ namespace ReelEmpire.Game
             {
                 // Past the last coached step: a goodbye, and that is the tutorial done.
                 st.tutorialStep = 2; on = false;
+                Telemetry.Log("Tutorial.finished");
                 if (!ModalOpen)
                 {
                     var card = Card(880, 470, "YOU'VE GOT IT!");
@@ -103,7 +104,11 @@ namespace ReelEmpire.Game
             {
                 string line = S.GoalDone ? "Nicely done! <b>Tap CLAIM</b> on the goal card for your reward." : Coach[g.Id];
                 string key = g.Id + (S.GoalDone ? "!" : "");
-                if (_coachFor != key) { _coachFor = key; ShowCoach(line); }
+                if (_coachFor != key)
+                {
+                    _coachFor = key; ShowCoach(line);
+                    if (!S.GoalDone && g.Id != _coachCounted) { _coachCounted = g.Id; Telemetry.Log("Tutorial.step", ("Tutorial.step", g.Id)); }
+                }
             }
             if (_coach == null) return;
             if (_coach.gameObject.activeSelf != on) _coach.gameObject.SetActive(on);

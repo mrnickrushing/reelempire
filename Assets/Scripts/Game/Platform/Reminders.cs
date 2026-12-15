@@ -54,6 +54,20 @@ namespace ReelEmpire.Game
             EnsureChannel();
             var req = new PermissionRequest();      // Android 13+ shows the system prompt; older versions allow it already
             while (req.Status == PermissionStatus.RequestPending) yield return null;
+            Telemetry.Log("Reminders.answer", ("Reminders.allowed", req.Status == PermissionStatus.Allowed ? "true" : "false"));
+        }
+
+        static System.Collections.IEnumerator WhichTapped()
+        {
+            string batch = null;
+            try
+            {
+                var last = AndroidNotificationCenter.GetLastNotificationIntent();
+                if (last != null) batch = last.Notification.IntentData;
+            }
+            catch (Exception) { }
+            Tapped(batch);
+            yield break;
         }
 #endif
 
@@ -61,9 +75,38 @@ namespace ReelEmpire.Game
         static System.Collections.IEnumerator Ask()
         {
             using (var req = new AuthorizationRequest(AuthorizationOption.Alert | AuthorizationOption.Badge | AuthorizationOption.Sound, false))
+            {
                 while (!req.IsFinished) yield return null;
+                Telemetry.Log("Reminders.answer", ("Reminders.allowed", req.Granted ? "true" : "false"));
+            }
+        }
+
+        static System.Collections.IEnumerator WhichTapped()
+        {
+            var query = iOSNotificationCenter.QueryLastRespondedNotification();
+            yield return query;
+            Tapped(query.State == QueryLastRespondedNotificationState.HaveRespondedNotification && query.Notification != null ? query.Notification.Data : null);
         }
 #endif
+
+        /// <summary>Every batch of reminders carries the moment it was scheduled; the phone goes on reporting the last one
+        /// tapped, so a batch is counted once.</summary>
+        static string _countedBatch;
+
+        static void Tapped(string batch)
+        {
+            if (string.IsNullOrEmpty(batch) || batch == _countedBatch) return;
+            _countedBatch = batch;
+            Telemetry.Log("Reminders.tapped");
+        }
+
+        /// <summary>Launch and coming back: was it a reminder that brought the player in?</summary>
+        public static void CheckTapped()
+        {
+#if (UNITY_IOS || UNITY_ANDROID) && !UNITY_EDITOR
+            if (GameRoot.Instance != null) GameRoot.Instance.StartCoroutine(WhichTapped());
+#endif
+        }
 
         /// <summary>Clears pending and delivered reminders and the badge (launch and resume).</summary>
         public static void Clear()
@@ -85,10 +128,12 @@ namespace ReelEmpire.Game
             if (GameRoot.Sim == null || !On) return;
             if (iOSNotificationCenter.GetNotificationSettings().AuthorizationStatus != AuthorizationStatus.Authorized) return;
             int i = 0;
+            string batch = DateTime.UtcNow.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture);
             foreach (var r in GameRoot.Sim.ReminderPlan())
             {
                 iOSNotificationCenter.ScheduleNotification(new iOSNotification
                 {
+                    Data = batch,
                     Identifier = "reelempire." + (i++),
                     Title = r.Title,
                     Body = r.Body,
@@ -102,10 +147,12 @@ namespace ReelEmpire.Game
             if (GameRoot.Sim == null || !On) return;
             if (AndroidNotificationCenter.UserPermissionToPost != PermissionStatus.Allowed) return;
             EnsureChannel();
+            string batch = DateTime.UtcNow.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture);
             foreach (var r in GameRoot.Sim.ReminderPlan())
             {
                 AndroidNotificationCenter.SendNotification(new AndroidNotification
                 {
+                    IntentData = batch,
                     Title = r.Title,
                     Text = r.Body,
                     SmallIcon = "icon_0",           // the white fish (Notifications settings)

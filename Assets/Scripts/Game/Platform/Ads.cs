@@ -1,4 +1,5 @@
 using System;
+using ReelEmpire.Core;
 using UnityEngine;
 #if (UNITY_IOS || UNITY_ANDROID) && !UNITY_EDITOR
 using GoogleMobileAds.Api;
@@ -81,23 +82,33 @@ namespace ReelEmpire.Game
         }
 #endif
 
-        /// <summary>Shows an advert; <paramref name="done"/> hears true only if it was watched to the reward.</summary>
-        public static void Show(Action<bool> done)
+        /// <summary>Shows an advert for <paramref name="reward"/>; <paramref name="done"/> hears true only if it was
+        /// watched to the reward. The statistics hear what was asked for and how it ended.</summary>
+        public static void Show(AdReward reward, Action<bool> done)
         {
+            var kind = ("Ad.reward", reward.ToString());
+            Telemetry.Log("Ad.requested", kind);
+            Action<bool> told = ok => { Telemetry.Log(ok ? "Ad.rewarded" : "Ad.unfinished", kind); done(ok); };
 #if UNITY_EDITOR
-            done(true);
+            told(true);
 #elif UNITY_IOS || UNITY_ANDROID
-            if (!Ready) { done(false); return; }
+            if (!Ready) { Telemetry.Log("Ad.unavailable", kind, ("Ad.why", "notLoaded")); done(false); return; }
             var ad = _ad; _ad = null;
-            bool earned = false, told = false;
-            Action finish = () => { if (told) return; told = true; ad.Destroy(); AudioListener.volume = Sfx.Muted ? 0 : 1; Load(); done(earned); };
+            bool earned = false, said = false;
+            Action finish = () => { if (said) return; said = true; ad.Destroy(); AudioListener.volume = Sfx.Muted ? 0 : 1; Load(); told(earned); };
             ad.OnAdFullScreenContentClosed += finish;
             ad.OnAdFullScreenContentFailed += _ => finish();
             AudioListener.volume = 0;
             ad.Show(_ => earned = true);
 #else
-            done(false);
+            told(false);
 #endif
         }
+
+        /// <summary>A button offering <paramref name="reward"/> for an ad was put in front of the player.</summary>
+        public static void Offered(AdReward reward) { Telemetry.Log("Ad.offered", ("Ad.reward", reward.ToString())); }
+
+        /// <summary>The player asked for an ad and none could be offered (none loaded, or today's are used up).</summary>
+        public static void Missing(AdReward reward, string why) { Telemetry.Log("Ad.unavailable", ("Ad.reward", reward.ToString()), ("Ad.why", why)); }
     }
 }

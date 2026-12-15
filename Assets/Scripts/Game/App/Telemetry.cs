@@ -13,8 +13,10 @@ namespace ReelEmpire.Game
 {
     /// <summary>
     /// Anonymous play statistics, sent to the game's own Cloudflare Worker (`Tools/stats-worker`, stored in D1), to see
-    /// where players stop: sittings, each guide goal reached, stars gained, harbours opened, and a frame-rate sample
-    /// every five minutes. The player is a random id made on this device, hashed before it leaves it; nothing about
+    /// where players stop: sittings, each guide goal reached, stars gained, harbours opened, the welcome tour, the shop
+    /// and its purchases (which product and how it ended; never a price or receipt), rewarded ads, Settings switches,
+    /// sharing and rating, sign-in and the cloud save's choices, the reminder permission, unexpected errors (a short,
+    /// cleaned message and where it happened), and a frame-rate sample every five minutes. The player is a random id made on this device, hashed before it leaves it; nothing about
     /// the person, no advertising id, no IP kept, no tracking. Off in the Editor and when the player turns it off in
     /// Settings. Events wait in a small queue (kept across launches) and go out in batches.
     /// </summary>
@@ -32,6 +34,52 @@ namespace ReelEmpire.Game
         /// <summary>Queues an event if statistics are running (safe to call from anywhere, any time).</summary>
         public static void Log(string type, params (string key, string value)[] extra) { if (Instance != null) Instance.Send(type, extra); }
 
+        /// <summary>One of the Settings switches went on or off.</summary>
+        public static void Toggled(string setting, bool nowOn) { Log("Settings.changed", ("Settings.name", setting), ("Settings.on", nowOn ? "true" : "false")); }
+
+        // ---- unexpected errors ----
+        // Exceptions nobody caught, as Unity logs them: the first 100 characters (cleaned) and the top stack line. A
+        // message is sent once a sitting and no more than ErrorCap of them, so a fault in a loop can't flood the queue.
+        const int ErrorCap = 10;
+        readonly Dictionary<string, int> _errorsThisSitting = new Dictionary<string, int>();
+        bool _reporting;
+
+        void Heard(string condition, string stackTrace, LogType kind)
+        {
+            if (kind != LogType.Exception || _reporting) return;
+            _reporting = true;
+            try
+            {
+                string what = Tidy(condition, 100);
+                if (_errorsThisSitting.Count >= ErrorCap || _errorsThisSitting.ContainsKey(what)) return;
+                _errorsThisSitting[what] = 1;
+                string top = "";
+                using (var lines = new System.IO.StringReader(stackTrace ?? ""))
+                    for (string l = lines.ReadLine(); l != null; l = lines.ReadLine())
+                        if (l.Trim().Length > 0) { top = Tidy(l, 150); break; }
+                Send("Error.caught", ("Error.message", what), ("Error.where", top));
+            }
+            catch (Exception) { }
+            finally { _reporting = false; }
+        }
+
+        static readonly System.Text.RegularExpressions.Regex EmailLike = new System.Text.RegularExpressions.Regex(@"[^\s@]+@[^\s@]+"),
+            TokenLike = new System.Text.RegularExpressions.Regex(@"\b(?=[\w\-+/=]*\d)[\w\-+/=]{24,}"),
+            UserDir = new System.Text.RegularExpressions.Regex(@"/(Users|home|var/mobile/Containers/Data/Application|data/user/\d+)/[^/\s]+");
+
+        /// <summary>Text fit for the statistics: one line, e-mail addresses, long ids or tokens and the folder after a
+        /// home or app-container path blanked, cut to <paramref name="max"/> characters.</summary>
+        public static string Tidy(string text, int max)
+        {
+            string t = (text ?? "").Replace("\r", " ").Replace("\n", " ").Trim();
+            t = EmailLike.Replace(t, "[email]");
+            t = UserDir.Replace(t, m => "/" + m.Groups[1].Value + "/[dir]");
+            t = TokenLike.Replace(t, "[id]");
+            return t.Length > max ? t.Substring(0, max) : t;
+        }
+
+        void OnDestroy() { Application.logMessageReceived -= Heard; if (Instance == this) Instance = null; }
+
         /// <summary>The player's choice in Settings (on unless turned off).</summary>
         public static bool Sharing
         {
@@ -39,7 +87,7 @@ namespace ReelEmpire.Game
             set
             {
                 PlayerPrefs.SetInt(OffKey, value ? 0 : 1);
-                if (!value && Instance != null) Instance._queue.Clear();   // nothing more leaves, not even what waited
+                if (!value && Instance != null) { Instance._queue.Clear(); Instance._emptied++; }   // nothing more leaves, not even what waited
                 PlayerPrefs.DeleteKey(QueueKey);
                 PlayerPrefs.Save();
             }
@@ -53,10 +101,13 @@ namespace ReelEmpire.Game
             PlayerPrefs.SetString(ForgetKey, Instance._user);
             Instance.StartCoroutine(Instance.ForgetOnServer());
             Instance._queue.Clear();
+            Instance._emptied++;
             PlayerPrefs.DeleteKey(QueueKey);
             PlayerPrefs.SetString(IdKey, Guid.NewGuid().ToString("N"));
             PlayerPrefs.Save();
             Instance._user = Hash(PlayerPrefs.GetString(IdKey) + Salt);
+            Instance._sessionId = Guid.NewGuid().ToString();
+            Instance.Send("Account.deleted");       // under the new id only: how many delete, nothing tying it to the old one
         }
 
         const string ForgetKey = "telemetry.forget";
@@ -155,6 +206,9 @@ namespace ReelEmpire.Game
         public static readonly List<string> Recent = new List<string>();
 
         readonly List<string> _queue = new List<string>();
+        /// <summary>Times the queue was emptied (statistics off, Delete account): a batch in flight across one of those
+        /// must not take its count off the front of what is queued now.</summary>
+        int _emptied;
         string _user, _sessionId;
         bool _firstLaunch, _started, _sending, _test;
         float _sendIn = 10f, _sampleIn = SampleEvery, _frameSum, _sittingStart;
@@ -173,6 +227,7 @@ namespace ReelEmpire.Game
             var saved = PlayerPrefs.GetString(QueueKey, "");
             if (saved.Length > 0 && Sharing) _queue.AddRange(saved.Split('\n'));
             PlayerPrefs.DeleteKey(QueueKey);
+            Application.logMessageReceived += Heard;
             StartCoroutine(ForgetOnServer());   // a Delete account the server hasn't confirmed yet
             StartCoroutine(RevokeWeb(null));    // and an Android Apple sign-in it hasn't ended yet
             _sittingStart = Time.realtimeSinceStartup;
@@ -255,6 +310,7 @@ namespace ReelEmpire.Game
         IEnumerator Post(int n)
         {
             _sending = true;
+            int emptied = _emptied;
             var body = "[" + string.Join(",", _queue.GetRange(0, n)) + "]";
             using (var req = new UnityWebRequest(Endpoint, "POST"))
             {
@@ -266,7 +322,7 @@ namespace ReelEmpire.Game
                 long code = req.responseCode;
                 // Stored, or refused for good (bad input would fail again): either way they leave the queue. A full
                 // server queue (503) or no connection keeps them for the next try.
-                if (code == 200 || code == 400 || code == 413 || code == 422) _queue.RemoveRange(0, Mathf.Min(n, _queue.Count));
+                if ((code == 200 || code == 400 || code == 413 || code == 422) && emptied == _emptied) _queue.RemoveRange(0, Mathf.Min(n, _queue.Count));
                 if (code == 503) _sendIn = 10f;
             }
             _sending = false;
@@ -284,6 +340,7 @@ namespace ReelEmpire.Game
             {
                 _sessionId = Guid.NewGuid().ToString();   // back after a while: a new sitting
                 _sittingStart = Time.realtimeSinceStartup;
+                _errorsThisSitting.Clear();
                 Send("Session.started", ("Session.firstLaunch", "false"));
             }
         }
