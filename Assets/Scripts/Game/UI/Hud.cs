@@ -274,11 +274,10 @@ namespace ReelEmpire.Game
         void CloseCard() { Ui.Clear(_modal); }
 
         /// <summary>Back (Android's back button): shuts the topmost thing that has a way out, as its own ✕ / CLOSE /
-        /// CANCEL / BACK button would: the rating card, a card, a page, the paint preview, the trophy hall, fishing, the
+        /// CANCEL / BACK button would: a card, a page, the paint preview, the trophy hall, fishing, the
         /// upgrade sheet. Cards with no way out (Marta's welcome, the away earnings) stay until they are answered.</summary>
         public void Back()
         {
-            if (_rateCard != null) { CloseRateCard(); return; }
             if (ModalOpen) { PressWayOut(_modal); return; }
             if (ScreenOpen) { if (!PressWayOut(_screenRoot)) CloseScreen(); return; }
             if (_tryBar != null) { PressWayOut(_tryBar); return; }

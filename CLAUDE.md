@@ -162,11 +162,13 @@ platform code, tools and conventions are the same.
   mode from a second worktree (`../reelempire-android`; never with the project open in an Editor: the AdMob resolver's
   dialog would stall it) (`BuildScript.BuildAndroid`, settings and icons in `Editor/ProjectSetup.cs`; upload key in
   `~/.android-keys`, never in the repo). Android-only code is behind `#if UNITY_ANDROID && !UNITY_EDITOR` (AdMob, RevenueCat's `goog_` key, reminders,
-  haptics, share, Play review link); Apple-only Settings rows are hidden with a runtime platform check; `Hud.Back`
+  haptics, share, Play in-app review); Apple-only Settings rows are hidden with a runtime platform check; `Hud.Back`
   answers the back button. Keep the iOS build unchanged. The cloud save on Android is a Google Play Games saved game
   (`Platform/PlayCloud.cs` + `Plugins/Android/PlayCloud.java`, behind the same `CloudSave` calls as iCloud). It arrives
   after launch, so a game begun before it was seen is `CloudSave.Fresh` and never overwrites it: the player is asked.
-- Not done yet (see DESIGN.md milestones): the privacy and support pages, App Store Connect setup.
+- Store and web: privacy and support pages are the `gh-pages` branch (https://mrnickrushing.github.io/reelempire/),
+  linked from Settings > MORE with Tell a friend (`Share.Text`). Rating: only the store's own prompt (`Hud.Rate.cs`:
+  Apple's sheet, Play in-app review through `Plugins/Android/HarbourReview.java`), no card of our own (5.6.1).
 
 ## Verify every change
 
