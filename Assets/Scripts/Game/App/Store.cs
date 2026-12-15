@@ -89,7 +89,7 @@ namespace ReelEmpire.Game
 
         public static void Buy(ProductDef p, Action<bool, string> done)
         {
-            if (!Available) { done(false, "The shop can't reach " + StoreName + " right now. Check your connection and try again."); return; }
+            if (!Available) { Telemetry.Log("Purchase.failed", ("Purchase.product", p.Id), ("Purchase.reason", "storeUnavailable")); done(false, "The shop can't reach " + StoreName + " right now. Check your connection and try again."); return; }
             if (_buying != null && Time.realtimeSinceStartup - _buyingSince < BuyTimeout) { done(false, "A purchase is already under way"); return; }
             if (_buying != null) Reconcile();      // the last one never answered: look for its receipt
             var sim = GameRoot.Sim;
@@ -97,6 +97,7 @@ namespace ReelEmpire.Game
             string attempt = sim.BeginPurchase(p.Id);
             _buying = attempt; _buyingSince = Time.realtimeSinceStartup;
             GameRoot.Instance.Save();
+            Telemetry.Log("Purchase.started", ("Purchase.product", p.Id));
             Current.Purchase(p.Id, (outcome, txOrMessage) =>
             {
                 if (_buying == attempt) _buying = null;      // a late answer to an attempt given up on leaves the next one alone
@@ -107,13 +108,16 @@ namespace ReelEmpire.Game
                         ok = GameRoot.Sim.Grant(p.Id, txOrMessage, attempt: attempt);
                         msg = ok ? p.Name + (Testing ? " added (test purchase)" : " added. Thank you!") : "Already delivered";
                         if (!ok) GameRoot.Sim.EndAttempt(attempt);
+                        Telemetry.Log("Purchase.completed", ("Purchase.product", p.Id), ("Purchase.granted", ok ? "true" : "false"));
                         break;
                     case PurchaseOutcome.Cancelled:
                         GameRoot.Sim.EndAttempt(attempt);
                         msg = txOrMessage;
+                        Telemetry.Log("Purchase.cancelled", ("Purchase.product", p.Id));
                         break;
                     default:        // the App Store may still have charged (a dropped connection, Ask to Buy): keep watching
                         msg = txOrMessage;
+                        Telemetry.Log("Purchase.failed", ("Purchase.product", p.Id), ("Purchase.reason", string.IsNullOrEmpty(txOrMessage) ? "unknown" : Telemetry.Tidy(txOrMessage, 80)));
                         Reconcile();
                         break;
                 }
@@ -124,8 +128,10 @@ namespace ReelEmpire.Game
 
         public static void Restore(Action<string> done)
         {
+            Telemetry.Log("Purchase.restorePressed");
             Current.Restore(n =>
             {
+                Telemetry.Log("Purchase.restored", ("Purchase.count", n.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("Purchase.reached", n >= 0 ? "true" : "false"));
                 if (n > 0) GameRoot.Instance.Save();
                 done(n < 0 ? "Couldn't reach " + StoreName + ". Try again in a moment." : n == 0 ? "Nothing to restore: one-time purchases you own are already here" : n == 1 ? "1 purchase restored" : n + " purchases restored");
             });
@@ -144,6 +150,7 @@ namespace ReelEmpire.Game
             if (sim == null || !sim.HasPendingPurchases || receipts == null) return;
             var got = sim.ReconcilePurchases(receipts);
             GameRoot.Instance.Save();
+            if (got.Count > 0) Telemetry.Log("Purchase.reconciled", ("Purchase.count", got.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)));
             if (got.Count > 0 && Hud.Instance != null) Hud.Instance.Toast("Your purchase arrived: " + string.Join(", ", got));
         }
     }

@@ -43,7 +43,7 @@ namespace ReelEmpire.Game
             {
                 var meta = CloudSave.Meta();
                 var step = CloudRules.Decide(state != null, meta, CloudSave.Me, CloudSave.Seen);
-                if (step == CloudStep.Adopt) { cloud.Repair(); state = cloud; CloudSave.Seen = cloud.savedAt; }
+                if (step == CloudStep.Adopt) { cloud.Repair(); state = cloud; CloudSave.Seen = cloud.savedAt; _adoptedCloud = true; }
                 else if (step == CloudStep.Offer) { PendingCloud = cloud; PendingMeta = meta; }
             }
             CloudSave.NewerElsewhere += meta => { if (PendingCloud != null) return; var c = CloudSave.Fetch(); if (c == null) return; PendingCloud = c; PendingMeta = meta; if (Hud.Instance != null) Hud.Instance.OfferCloud(); };
@@ -85,6 +85,8 @@ namespace ReelEmpire.Game
 
             Shader.SetGlobalFloat("_NightGlow", 0);
             gameObject.AddComponent<Telemetry>();   // anonymous play statistics (off in the Editor)
+            if (_adoptedCloud) Telemetry.Log("Cloud.adopted");      // a new phone carried on from the cloud copy
+            Reminders.CheckTapped();
             gameObject.AddComponent<FrameBudget>(); // on a device: the 3D view at no more than about 2000 px across, lower while frames run long
             Sfx.Init(transform);
             var rig = CameraRig.Create();
@@ -93,6 +95,7 @@ namespace ReelEmpire.Game
         }
 
         bool _ready;
+        bool _adoptedCloud;
 
         /// <summary>The launch, a step a frame behind the loading screen: the harbour, then the interface.</summary>
         System.Collections.IEnumerator Launch()
@@ -160,7 +163,7 @@ namespace ReelEmpire.Game
         void OnApplicationPause(bool paused)
         {
             if (paused) { Save(true); Reminders.Schedule(); }
-            else { Reminders.Clear(); PlayCloud.Resume(); }
+            else { Reminders.Clear(); Reminders.CheckTapped(); PlayCloud.Resume(); }
             if (!paused)
                 if (Sim != null && Sim.State.savedAt > 0) { AwaySeconds = System.Math.Max(0, SaveSystem.Now - Sim.State.savedAt); if (Hud.Instance != null) Hud.Instance.OfferAway(); }
         }

@@ -30,14 +30,19 @@ namespace ReelEmpire.Game
         void UseBoost()
         {
             if (S.AdOffered(AdReward.Boost) && Ads.Ready)
+            {
+                Ads.Offered(AdReward.Boost);
                 Confirm("TIDE BOOST", "Watch a short ad for " + Minutes(S.BoostHour) + " of double income while you play?" + (S.Boosted ? " It adds to the boost already running." : "") + "\n\n(" + S.AdsLeft + " ads left today)", "WATCH", Ui.Green, () =>
-                    Ads.Show(ok =>
+                    Ads.Show(AdReward.Boost, ok =>
                     {
                         if (ok && S.BoostByAd()) { Sfx.Play("star", 0.7f); Haptics.Success(); Toast("Tide Boost! Double income for " + Minutes(S.BoostHour)); GameRoot.Instance.Save(); }
                         else if (!ok) Toast("The ad wasn't finished, so there's no boost.");
                     }), "NOT NOW");
+            }
             else
             {
+                if (S.AdsLeft <= 0) Ads.Missing(AdReward.Boost, "dailyLimit");
+                else if (S.AdOffered(AdReward.Boost)) Ads.Missing(AdReward.Boost, "notLoaded");
                 Sfx.Play("error", 0.5f);
                 Toast(S.AdsLeft <= 0 ? "That's all the ads for today: the Tide Boost is back tomorrow"
                     : !S.AdOffered(AdReward.Boost) ? "The boost is full: " + Minutes(Sim.BoostCap) + " at most"
@@ -353,11 +358,12 @@ namespace ReelEmpire.Game
             bool byAd = !free && S.AdOffered(AdReward.Double) && Ads.Ready;       // only for an ad (or the Night Crew, paid for)
             ((RectTransform)b.transform).Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(free || byAd ? -205 : 0, 44), new Vector2(380, 124));
             if (!free && !byAd) return;
+            if (byAd) Ads.Offered(AdReward.Double);
             var d = Ui.Button("Double", card, null, Ui.Green, () =>
             {
                 if (byAd)
                 {
-                    Ads.Show(ok =>
+                    Ads.Show(AdReward.Double, ok =>
                     {
                         if (!ok) { Toast("The ad wasn't finished: collect, or try again."); return; }
                         if (!S.ClaimAwayByAd(claim)) return;
@@ -434,9 +440,10 @@ namespace ReelEmpire.Game
             Ui.Label("B", box, (play ? "Your Google Play Games account has a saved game: <b>" : "iCloud has a newer save from another device: <b>") + theirs + (theirs == 1 ? " star" : " stars") + "</b>, saved " + Format.Time(Math.Max(0, SaveSystem.Now - cloud.savedAt)) + " ago.\n\n"
                 + "This device has <b>" + S.Stars + (S.Stars == 1 ? " star" : " stars") + "</b>.\n\nThe one you don't pick is replaced.", 34, Ui.Ink, TextAnchor.UpperCenter, false)
                 .rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -140), new Vector2(820, 330));
-            var yes = Ui.Button("Yes", box, play ? "USE SAVED GAME" : "USE ICLOUD", Ui.Blue, () => { Destroy(_cloud.gameObject); _cloud = null; GameRoot.Instance.ResolveCloud(true); }, 42);
+            Telemetry.Log("Cloud.offered", ("Cloud.stars", theirs.ToString()), ("Cloud.localStars", S.Stars.ToString()));
+            var yes = Ui.Button("Yes", box, play ? "USE SAVED GAME" : "USE ICLOUD", Ui.Blue, () => { Telemetry.Log("Cloud.choice", ("Cloud.kept", "cloud")); Destroy(_cloud.gameObject); _cloud = null; GameRoot.Instance.ResolveCloud(true); }, 42);
             ((RectTransform)yes.transform).Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(215, 46), new Vector2(400, 116));
-            var no = Ui.Button("No", box, "KEEP THIS ONE", Ui.Off, () => { Destroy(_cloud.gameObject); _cloud = null; GameRoot.Instance.ResolveCloud(false); }, 42);
+            var no = Ui.Button("No", box, "KEEP THIS ONE", Ui.Off, () => { Telemetry.Log("Cloud.choice", ("Cloud.kept", "local")); Destroy(_cloud.gameObject); _cloud = null; GameRoot.Instance.ResolveCloud(false); }, 42);
             ((RectTransform)no.transform).Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-215, 46), new Vector2(400, 116));
         }
     }

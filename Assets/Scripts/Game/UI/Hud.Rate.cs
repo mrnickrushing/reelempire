@@ -59,7 +59,7 @@ namespace ReelEmpire.Game
             if (_rateWaiting >= 0)
             {
                 int state = PlayReviewState();
-                if (state == 1) { _rateWaiting = -1; MarkRateAsked(); }
+                if (state == 1) { _rateWaiting = -1; MarkRateAsked(); Telemetry.Log("Rate.prompted"); }
                 else if (state < 0 || (_rateWaiting -= Time.unscaledDeltaTime) < 0) _rateWaiting = -1;   // not counted
             }
 #endif
@@ -76,7 +76,7 @@ namespace ReelEmpire.Game
         void RequestRating()
         {
 #if UNITY_IOS && !UNITY_EDITOR
-            if (UnityEngine.iOS.Device.RequestStoreReview()) MarkRateAsked();
+            if (UnityEngine.iOS.Device.RequestStoreReview()) { MarkRateAsked(); Telemetry.Log("Rate.prompted"); }
 #elif UNITY_ANDROID && !UNITY_EDITOR
             try
             {

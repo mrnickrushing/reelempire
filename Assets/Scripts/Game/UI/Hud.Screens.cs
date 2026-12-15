@@ -89,6 +89,7 @@ namespace ReelEmpire.Game
         void Open(Page s)
         {
             CloseSheet();
+            if (s == Page.Shop && _screen != Page.Shop) Telemetry.Log("Shop.opened");
             _screen = s; _listY = 0;
             if (s == Page.Book && _bookHarbour == null) _bookHarbour = H.id;
             Sfx.Play("open", 0.5f);
@@ -721,32 +722,32 @@ namespace ReelEmpire.Game
             Action again = () => { if (_screen == Page.Settings) ShowSettings(); };
             float y = 0;
             y = Heading(y, "THE GAME");
-            y = Entry(y, Ui.Ic("sound"), Ui.Ink, "Sound", Sfx.Muted ? "Off" : "On", Sfx.Muted ? "TURN ON" : "TURN OFF", Ui.Blue, () => { Sfx.Muted = !Sfx.Muted; again(); });
-            y = Entry(y, Ui.Ic("sound"), Ui.Ink, "Music", Sfx.Music ? "On" : "Off", Sfx.Music ? "TURN OFF" : "TURN ON", Ui.Blue, () => { Sfx.Music = !Sfx.Music; again(); });
-            y = Entry(y, Ui.Ic("bolt"), Ui.Ink, "Battery saver", FrameBudget.BatterySaver ? "On: 30 frames a second, a cooler phone" : "Off: 60 frames a second", FrameBudget.BatterySaver ? "TURN OFF" : "TURN ON", Ui.Blue, () => { FrameBudget.BatterySaver = !FrameBudget.BatterySaver; again(); });
-            y = Entry(y, Ui.Ic("bolt"), Ui.Ink, "Vibration", Haptics.On ? "On: a tap you can feel on upgrades and catches" : "Off", Haptics.On ? "TURN OFF" : "TURN ON", Ui.Blue, () => { Haptics.On = !Haptics.On; again(); });
+            y = Entry(y, Ui.Ic("sound"), Ui.Ink, "Sound", Sfx.Muted ? "Off" : "On", Sfx.Muted ? "TURN ON" : "TURN OFF", Ui.Blue, () => { Sfx.Muted = !Sfx.Muted; Telemetry.Toggled("sound", !Sfx.Muted); again(); });
+            y = Entry(y, Ui.Ic("sound"), Ui.Ink, "Music", Sfx.Music ? "On" : "Off", Sfx.Music ? "TURN OFF" : "TURN ON", Ui.Blue, () => { Sfx.Music = !Sfx.Music; Telemetry.Toggled("music", Sfx.Music); again(); });
+            y = Entry(y, Ui.Ic("bolt"), Ui.Ink, "Battery saver", FrameBudget.BatterySaver ? "On: 30 frames a second, a cooler phone" : "Off: 60 frames a second", FrameBudget.BatterySaver ? "TURN OFF" : "TURN ON", Ui.Blue, () => { FrameBudget.BatterySaver = !FrameBudget.BatterySaver; Telemetry.Toggled("batterySaver", FrameBudget.BatterySaver); again(); });
+            y = Entry(y, Ui.Ic("bolt"), Ui.Ink, "Vibration", Haptics.On ? "On: a tap you can feel on upgrades and catches" : "Off", Haptics.On ? "TURN OFF" : "TURN ON", Ui.Blue, () => { Haptics.On = !Haptics.On; Telemetry.Toggled("vibration", Haptics.On); again(); });
             y = Entry(y, Ui.Ic("compass"), Ui.Ink, "Labels over the harbour", CompactSigns ? "Fewer: the slowest part, what you have open, and the best upgrade for its price" : "All: a level sign over every dock and building", CompactSigns ? "SHOW ALL" : "FEWER", Ui.Blue, () => { CompactSigns = !CompactSigns; Telemetry.Log("Labels.changed", ("Labels.compact", CompactSigns ? "true" : "false")); again(); });
-            y = Entry(y, Ui.Ic("bell"), Ui.Ink, "Reminders", Reminders.On ? "On: a notification when the docks are full" : "Off", Reminders.On ? "TURN OFF" : "TURN ON", Ui.Blue, () => { Reminders.On = !Reminders.On; again(); });
-            y = Entry(y, Ui.Ic("chart"), Ui.Ink, "Anonymous play statistics", (Telemetry.Sharing ? "On" : "Off") + ": where players get stuck. Nothing about you, no tracking.", Telemetry.Sharing ? "TURN OFF" : "TURN ON", Ui.Blue, () => { Telemetry.Sharing = !Telemetry.Sharing; again(); });
+            y = Entry(y, Ui.Ic("bell"), Ui.Ink, "Reminders", Reminders.On ? "On: a notification when the docks are full" : "Off", Reminders.On ? "TURN OFF" : "TURN ON", Ui.Blue, () => { Reminders.On = !Reminders.On; Telemetry.Toggled("reminders", Reminders.On); again(); });
+            y = Entry(y, Ui.Ic("chart"), Ui.Ink, "Anonymous play statistics", (Telemetry.Sharing ? "On" : "Off") + ": where players get stuck. Nothing about you, no tracking.", Telemetry.Sharing ? "TURN OFF" : "TURN ON", Ui.Blue, () => { Telemetry.Sharing = !Telemetry.Sharing; Telemetry.Toggled("statistics", Telemetry.Sharing); again(); });
 
             y = Heading(y, "YOUR ACCOUNT");
             if (Android)
                 y = Entry(y, Ui.Ic("cart"), Ui.Ink, "Your purchases", "Kept with the Google account that made them: they come back on any device signed in to it.", "RESTORE", Ui.Blue, () => Store.Restore(msg => { Toast(msg); again(); }));
             // Both sign-ins on both kinds of phone, the phone's own first; one at a time.
             if (GoogleAccount.SignedIn)
-                y = Entry(y, Ui.Ic("user"), Ui.Ink, "Signed in with Google", "Your purchases are tied to your Google Account.", "SIGN OUT", Ui.Off, () => { GoogleAccount.SignOut(); Toast("Signed out"); again(); });
+                y = Entry(y, Ui.Ic("user"), Ui.Ink, "Signed in with Google", "Your purchases are tied to your Google Account.", "SIGN OUT", Ui.Off, () => { GoogleAccount.SignOut(); Telemetry.Log("Account.signedOut", ("Account.with", "google")); Toast("Signed out"); again(); });
             else if (AppleAccount.SignedIn)
-                y = Entry(y, Ui.Ic("user"), Ui.Ink, "Signed in with Apple", "Your purchases are tied to your Apple account.", "SIGN OUT", Ui.Off, () => { AppleAccount.SignOut(); Toast("Signed out"); again(); });
+                y = Entry(y, Ui.Ic("user"), Ui.Ink, "Signed in with Apple", "Your purchases are tied to your Apple account.", "SIGN OUT", Ui.Off, () => { AppleAccount.SignOut(); Telemetry.Log("Account.signedOut", ("Account.with", "apple")); Toast("Signed out"); again(); });
             else
                 for (int turn = 0; turn < 2; turn++)
                 {
                     bool google = (turn == 0) == Android;
                     if (google && GoogleAccount.Supported)
                         y = Entry(y, Ui.Ic("user"), Ui.Ink, "Sign in with Google", "Optional. Ties your purchases to your Google Account so they follow you to a new phone, iPhone or Android.", "SIGN IN", Ui.Ink,
-                            () => GoogleAccount.SignIn(GameRoot.Instance, (ok, msg) => { if (ok) { Toast("Signed in"); GameRoot.Instance.Save(); } else if (msg != null) Toast(msg); again(); }));
+                            () => GoogleAccount.SignIn(GameRoot.Instance, (ok, msg) => { if (ok) { Telemetry.Log("Account.signedIn", ("Account.with", "google")); Toast("Signed in"); GameRoot.Instance.Save(); } else if (msg != null) Toast(msg); again(); }));
                     else if (!google && AppleAccount.Supported)
                         y = Entry(y, Ui.Ic("user"), Ui.Ink, "Sign in with Apple", "Optional. Ties your purchases to your Apple account so they follow you to a new phone, iPhone or Android.", "SIGN IN", Ui.Ink,
-                            () => AppleAccount.SignIn((ok, msg) => { if (ok || msg != null) Toast(ok ? "Signed in" : msg); if (ok) GameRoot.Instance.Save(); again(); }));
+                            () => AppleAccount.SignIn((ok, msg) => { if (ok || msg != null) Toast(ok ? "Signed in" : msg); if (ok) { Telemetry.Log("Account.signedIn", ("Account.with", "apple")); GameRoot.Instance.Save(); } again(); }));
                 }
             y = Entry(y, Ui.Ic("user"), Ui.Ink, "Harbour master: " + (string.IsNullOrEmpty(s.State.playerName) ? "(no name yet)" : s.State.playerName), "The name on your harbour.", "RENAME", Ui.Blue, AskName);
             if (Android)
@@ -755,7 +756,7 @@ namespace ReelEmpire.Game
                     y = Entry(y, Ui.Ic("globe"), Ui.Ink, "Google Play Games save", CloudSave.Available ? "On: your harbours are kept in your Google Play Games account" + (PlayCloud.PlayerName.Length > 0 ? " (" + PlayCloud.PlayerName + ")" : "") + " and follow you to a new phone." : "Reading your saved game...", null, Ui.Off, null, CloudSave.Available ? "ON" : "...");
                 else
                     y = Entry(y, Ui.Ic("globe"), Ui.Ink, "Google Play Games save", "Off: sign in to keep your harbours safe and take them to a new phone.", "SIGN IN", Ui.Blue,
-                        () => PlayCloud.SignIn(ok => { Toast(ok ? "Signed in" : "Couldn't sign in to Google Play Games"); again(); }));
+                        () => PlayCloud.SignIn(ok => { if (ok) Telemetry.Log("Account.signedIn", ("Account.with", "playGames")); Toast(ok ? "Signed in" : "Couldn't sign in to Google Play Games"); again(); }));
             }
             else
             {
@@ -766,8 +767,8 @@ namespace ReelEmpire.Game
 
             y = Heading(y, "MORE");
             y = Entry(y, Ui.Ic("compass"), Ui.Ink, "How it works", "Every part of the game explained, and what opens next.", "READ", Ui.Blue, () => Open(Page.Guide));
-            y = Entry(y, Ui.Art("star"), Color.white, "Enjoying Reel Empire?", "Rate it on " + Store.StoreName + ".", "RATE", Ui.Gold, OpenStoreReview);
-            y = Entry(y, Ui.Ic("gift"), Ui.Ink, "Tell a friend", "Send a friend the link to Reel Empire.", "SHARE", Ui.Green, () => Share.Text(Invitation));
+            y = Entry(y, Ui.Art("star"), Color.white, "Enjoying Reel Empire?", "Rate it on " + Store.StoreName + ".", "RATE", Ui.Gold, () => { Telemetry.Log("Rate.settingsTapped"); OpenStoreReview(); });
+            y = Entry(y, Ui.Ic("gift"), Ui.Ink, "Tell a friend", "Send a friend the link to Reel Empire.", "SHARE", Ui.Green, () => { Telemetry.Log("Share.invited"); Share.Text(Invitation); });
             y = Entry(y, Ui.Ic("lock"), Ui.Ink, "Privacy policy", "What the game keeps and what it never does.", "READ", Ui.Blue, () => Application.OpenURL(PrivacyUrl));
             y = Entry(y, Ui.Ic("bell"), Ui.Ink, "Help and support", "Questions, problems, a purchase that went wrong.", "OPEN", Ui.Blue, () => Application.OpenURL(SupportUrl));
             y = Entry(y, Ui.Ic("medal"), Ui.Ink, "Credits", "The free models, fonts, icons and sounds this game is built with.", "SHOW", Ui.Blue, ShowCredits);
@@ -802,7 +803,7 @@ namespace ReelEmpire.Game
                                 : "To also remove Reel Empire from Sign in with Apple: iPhone Settings > your name > Sign-In & Security.");
                     });
                     GoogleAccount.SignOut();
-                    Telemetry.Forget(); GameCenter.Forget();
+                    Telemetry.Forget(); GameCenter.Forget();      // Forget counts the deletion under the new anonymous id
                     _screen = Page.None;
                     GameRoot.Instance.Restart();
                     if (CloudSave.ErasePending && Hud.Instance != null)
