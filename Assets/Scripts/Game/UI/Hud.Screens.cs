@@ -713,6 +713,17 @@ namespace ReelEmpire.Game
             }
         }
 
+        /// <summary>Where Send feedback writes to. The email arrives with the game's version and the phone filled in below
+        /// the player's words, which is everything needed to chase a problem down.</summary>
+        const string MailAddress = "nickrushing@rushingtechnologies.com";
+
+        void MailTheHarbourmaster()
+        {
+            Telemetry.Log("Feedback.opened");
+            var details = string.Format("\n\n\n---\nReel Empire {0}\nPhone: {1}\nSystem: {2}", Application.version, SystemInfo.deviceModel, SystemInfo.operatingSystem);
+            Application.OpenURL("mailto:" + MailAddress + "?subject=" + Uri.EscapeDataString("Reel Empire feedback") + "&body=" + Uri.EscapeDataString(details));
+        }
+
         const string PrivacyUrl = "https://mrnickrushing.github.io/reelempire/privacy.html", SupportUrl = "https://mrnickrushing.github.io/reelempire/support.html";
 
         void ShowSettings()
@@ -776,6 +787,7 @@ namespace ReelEmpire.Game
             y = Entry(y, Ui.Ic("gift"), Ui.Ink, "Tell a friend", "Send a friend the link to Reel Empire.", "SHARE", Ui.Green, () => { Telemetry.Log("Share.invited"); Share.Text(Invitation); });
             y = Entry(y, Ui.Ic("lock"), Ui.Ink, "Privacy policy", "What the game keeps and what it never does.", "READ", Ui.Blue, () => Application.OpenURL(PrivacyUrl));
             y = Entry(y, Ui.Ic("bell"), Ui.Ink, "Help and support", "Questions, problems, a purchase that went wrong.", "OPEN", Ui.Blue, () => Application.OpenURL(SupportUrl));
+            y = Entry(y, Ui.Ic("wrench"), Ui.Ink, "Send feedback", "Tell us what to fix or add. Opens an email to " + MailAddress + ".", "WRITE", Ui.Blue, MailTheHarbourmaster);
             y = Entry(y, Ui.Ic("medal"), Ui.Ink, "Credits", "The free models, fonts, icons and sounds this game is built with.", "SHOW", Ui.Blue, ShowCredits);
             if (CloudSave.ErasePending)
                 y = Entry(y, Ui.Ic("globe"), Ui.Ink, "Cloud copy still to delete", Android ? "Your old harbours leave your Google Play Games save as soon as Play Games is signed in. They won't be offered back." : "Your old harbours leave iCloud as soon as iCloud is reachable. They won't be offered back.", null, Ui.Off, null, "WAITING");
