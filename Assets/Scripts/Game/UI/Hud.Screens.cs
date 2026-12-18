@@ -720,7 +720,7 @@ namespace ReelEmpire.Game
         void MailTheHarbourmaster()
         {
             Telemetry.Log("Feedback.opened");
-            var details = string.Format("\n\n\n---\nReel Empire {0}\nPhone: {1}\nSystem: {2}", Application.version, SystemInfo.deviceModel, SystemInfo.operatingSystem);
+            var details = string.Format("\r\n\r\n\r\n---\r\nReel Empire {0}\r\nPhone: {1}\r\nSystem: {2}", Application.version, SystemInfo.deviceModel, SystemInfo.operatingSystem);
             Application.OpenURL("mailto:" + MailAddress + "?subject=" + Uri.EscapeDataString("Reel Empire feedback") + "&body=" + Uri.EscapeDataString(details));
         }
 
