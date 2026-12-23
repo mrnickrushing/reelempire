@@ -114,6 +114,18 @@ namespace ReelEmpire.Tests
         }
 
         [Test]
+        public void RestoreReopensThisSeasonsPassAndNoOlderOne()
+        {
+            var s = TestGame.New();
+            double now = Sim.SeasonLength * (s.SeasonIndex + 0.5);
+            Assert.AreEqual(0, s.RestoreSeasonPass(new[] { new StoreReceipt("reelempire.season", "old", now - Sim.SeasonLength) }));
+            Assert.IsFalse(s.SeasonPremium);
+            Assert.AreEqual(1, s.RestoreSeasonPass(new[] { new StoreReceipt("reelempire.season", "cur", now) }));
+            Assert.IsTrue(s.SeasonPremium);
+            Assert.AreEqual(0, s.RestoreSeasonPass(new[] { new StoreReceipt("reelempire.season", "cur", now) }));
+        }
+
+        [Test]
         public void EraseAndRestoreStillMintsNothing()
         {
             var s = TestGame.New();
