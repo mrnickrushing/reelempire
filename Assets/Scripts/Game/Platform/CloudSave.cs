@@ -176,6 +176,7 @@ namespace ReelEmpire.Game
             {
                 if (!ErasePending) return false;
                 if (!PlayCloud.Supported) return true;
+                if (!PlayerPrefs.HasKey(EraseWhosePref)) return true;      // asked for by a build that didn't note the player: as before
                 string whose = PlayerPrefs.GetString(EraseWhosePref, "");
                 return whose.Length > 0 && whose == PlayCloud.PlayerId;
             }
@@ -200,7 +201,7 @@ namespace ReelEmpire.Game
         static void TryErase()
         {
             if (!ErasePending || !Available) return;
-            if (PlayCloud.Supported && PlayerPrefs.GetString(EraseWhosePref, "").Length == 0)
+            if (PlayCloud.Supported && PlayerPrefs.HasKey(EraseWhosePref) && PlayerPrefs.GetString(EraseWhosePref, "").Length == 0)
             {
                 // Deleted without ever having signed in to Play Games here: nothing of this player's was put there.
                 PlayerPrefs.DeleteKey(ErasePref); PlayerPrefs.DeleteKey(EraseWhosePref); PlayerPrefs.Save(); return;

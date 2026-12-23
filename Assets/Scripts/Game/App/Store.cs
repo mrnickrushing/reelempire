@@ -98,6 +98,7 @@ namespace ReelEmpire.Game
             if (!GameRoot.Instance.Stow())
             {
                 // The attempt isn't on disk, so a charge followed by a crash could never be made good: stop before the till.
+                sim.EndAttempt(attempt);      // the till never opened: nothing may later be matched to it
                 Telemetry.Log("Purchase.failed", ("Purchase.product", p.Id), ("Purchase.reason", "notSaved"));
                 done(false, "The game couldn't save just now, so nothing was bought. Free up some storage and try again.");
                 return;
