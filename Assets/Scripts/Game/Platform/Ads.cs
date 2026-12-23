@@ -3,6 +3,7 @@ using ReelEmpire.Core;
 using UnityEngine;
 #if (UNITY_IOS || UNITY_ANDROID) && !UNITY_EDITOR
 using GoogleMobileAds.Api;
+using GoogleMobileAds.Ump.Api;
 #endif
 
 namespace ReelEmpire.Game
@@ -45,38 +46,100 @@ namespace ReelEmpire.Game
             }
         }
 
-        /// <summary>Starts the SDK and loads the first advert. Called once the game is running, never at launch.</summary>
+        /// <summary>Called once the game is running, never at launch. Adverts wait on the player's privacy answer:
+        /// Google's consent service is asked first (it shows its own form where one is required), and the advert
+        /// SDK is only switched on when that service says adverts may be requested.</summary>
         public static void Start()
         {
             if (_started) return;
             _started = true;
 #if (UNITY_IOS || UNITY_ANDROID) && !UNITY_EDITOR
             MobileAds.RaiseAdEventsOnUnityMainThread = true;
-            MobileAds.SetiOSAppPauseOnBackground(true);
-            MobileAds.SetRequestConfiguration(new RequestConfiguration { MaxAdContentRating = MaxAdContentRating.G });      // family-safe adverts only
-            MobileAds.Initialize(_ => Load());
+            GoogleMobileAds.Common.MobileAdsEventExecutor.Initialize();      // the consent answer arrives on this queue, which otherwise starts with the SDK
+            Ask();
 #endif
         }
 
-        /// <summary>Keeps an advert waiting: tries again a while after a failed load.</summary>
+#if (UNITY_IOS || UNITY_ANDROID) && !UNITY_EDITOR
+        enum Gate { Asking, Shut, Open }
+        static Gate _gate = Gate.Asking;
+        static float _askAt;      // when to put the question again after no answer came
+        static int _choice;       // counts changes to the privacy answer, so an advert fetched under an old one is dropped
+
+        static void Ask()
+        {
+            _gate = Gate.Asking; _askAt = 0;
+            ConsentInformation.Update(new ConsentRequestParameters(), noAnswer =>
+            {
+                if (noAnswer != null) { Settle(); return; }      // offline: an answer given on an earlier day still counts
+                ConsentForm.LoadAndShowConsentFormIfRequired(_ => Settle());
+            });
+        }
+
+        static void Settle()
+        {
+            if (_gate == Gate.Open) return;
+            if (!ConsentInformation.CanRequestAds()) { _gate = Gate.Shut; _askAt = Time.unscaledTime + 240; return; }
+            _gate = Gate.Open;
+            MobileAds.SetiOSAppPauseOnBackground(true);
+            MobileAds.SetRequestConfiguration(new RequestConfiguration { MaxAdContentRating = MaxAdContentRating.G });      // family-safe adverts only
+            MobileAds.Initialize(_ => Load());
+        }
+#endif
+
+        /// <summary>The law where this player lives asks for a standing way back to the advert privacy choices.</summary>
+        public static bool PrivacyRowNeeded
+        {
+            get
+            {
+#if (UNITY_IOS || UNITY_ANDROID) && !UNITY_EDITOR
+                return _started && ConsentInformation.PrivacyOptionsRequirementStatus == PrivacyOptionsRequirementStatus.Required;
+#else
+                return false;
+#endif
+            }
+        }
+
+        /// <summary>Opens Google's privacy choices again (Settings).</summary>
+        public static void PrivacyChoices(Action<bool> shown)
+        {
+#if (UNITY_IOS || UNITY_ANDROID) && !UNITY_EDITOR
+            ConsentForm.ShowPrivacyOptionsForm(problem =>
+            {
+                _choice++;
+                if (_ad != null) { _ad.Destroy(); _ad = null; }
+                if (_gate == Gate.Open) { if (ConsentInformation.CanRequestAds()) Load(); } else Settle();
+                shown(problem == null);
+            });
+#else
+            shown(false);
+#endif
+        }
+
+        /// <summary>Keeps an advert waiting: tries again a while after a failed load, and asks for consent again when
+        /// the first try got no answer.</summary>
         public static void Tick()
         {
 #if (UNITY_IOS || UNITY_ANDROID) && !UNITY_EDITOR
-            if (_started && _ad == null && !_loading && _retryAt > 0 && Time.unscaledTime >= _retryAt) Load();
+            if (!_started) return;
+            if (_gate == Gate.Shut && _askAt > 0 && Time.unscaledTime >= _askAt) Ask();
+            if (_gate == Gate.Open && _ad == null && !_loading && _retryAt > 0 && Time.unscaledTime >= _retryAt) Load();
 #endif
         }
 
 #if (UNITY_IOS || UNITY_ANDROID) && !UNITY_EDITOR
         static void Load()
         {
-            if (_loading) return;
+            if (_loading || _gate != Gate.Open || !ConsentInformation.CanRequestAds()) return;
             _loading = true; _retryAt = 0;
             var request = new AdRequest();
             request.Extras.Add("npa", "1");       // non-personalised: no tracking
+            int underChoice = _choice;
             RewardedAd.Load(RewardedUnit, request, (ad, error) =>
             {
                 _loading = false;
                 if (error != null || ad == null) { _retryAt = Time.unscaledTime + 60; return; }
+                if (underChoice != _choice) { ad.Destroy(); _retryAt = Time.unscaledTime + 2; return; }      // the answer changed while it was fetched
                 _ad = ad;
             });
         }

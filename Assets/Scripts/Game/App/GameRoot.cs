@@ -143,7 +143,14 @@ namespace ReelEmpire.Game
 
         public void ClearAway() { AwaySeconds = 0; }
 
-        public void Save(bool now = false) { SaveSystem.Save(Sim.State); if (PendingCloud == null) CloudSave.Push(Sim.State, Sim.Stars, now); }
+        public void Save(bool now = false) { Stow(now); }
+        /// <summary>Saves, and tells whether the harbour is safely on disk (the shop asks before taking money).</summary>
+        public bool Stow(bool now = false)
+        {
+            bool kept = SaveSystem.Save(Sim.State);
+            if (kept && PendingCloud == null) CloudSave.Push(Sim.State, Sim.Stars, now);
+            return kept;
+        }
 
         /// <summary>A newer save from another device, waiting for the player's choice (null: none).</summary>
         public GameState PendingCloud { get; private set; }

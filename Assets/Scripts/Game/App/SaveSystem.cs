@@ -24,14 +24,16 @@ namespace ReelEmpire.Game
             catch (Exception e) { Debug.LogWarning("[ReelEmpire] save unreadable: " + e.Message); return null; }
         }
 
-        public static void Save(GameState s)
+        /// <summary>Writes the save; false when it didn't reach the disk (full storage, most likely).</summary>
+        public static bool Save(GameState s)
         {
             try
             {
                 s.savedAt = Now;
                 SaveFiles.Write(Path, JsonUtility.ToJson(s));
+                return true;
             }
-            catch (Exception e) { Debug.LogWarning("[ReelEmpire] save failed: " + e.Message); }
+            catch (Exception e) { Debug.LogWarning("[ReelEmpire] save failed: " + e.Message); return false; }
         }
 
         /// <summary>A copy that parses into a real save, or null.</summary>

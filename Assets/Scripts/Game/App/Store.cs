@@ -95,8 +95,14 @@ namespace ReelEmpire.Game
             var sim = GameRoot.Sim;
             if (p.Once && sim.Owns(p.Id)) { done(false, "You already own this"); return; }
             string attempt = sim.BeginPurchase(p.Id);
+            if (!GameRoot.Instance.Stow())
+            {
+                // The attempt isn't on disk, so a charge followed by a crash could never be made good: stop before the till.
+                Telemetry.Log("Purchase.failed", ("Purchase.product", p.Id), ("Purchase.reason", "notSaved"));
+                done(false, "The game couldn't save just now, so nothing was bought. Free up some storage and try again.");
+                return;
+            }
             _buying = attempt; _buyingSince = Time.realtimeSinceStartup;
-            GameRoot.Instance.Save();
             Telemetry.Log("Purchase.started", ("Purchase.product", p.Id));
             Current.Purchase(p.Id, (outcome, txOrMessage) =>
             {
