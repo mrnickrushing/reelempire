@@ -37,19 +37,19 @@ namespace ReelEmpire.Core
             }
         }
 
-        /// <summary>The newest copy that reads (by <c>savedAt</c>), or null when there is none.</summary>
+        /// <summary>The newest copy that reads, or null when there is none. Newest by the order they were written, not by
+        /// the clock stamped inside them: a <c>.tmp</c> is only ever left by a write that finished after the save, and the
+        /// backup is always the save before it. (By timestamp, a phone clock put back made the backup look newer.)</summary>
         public static GameState Load(string path, Func<string, GameState> read)
         {
-            GameState best = null;
-            foreach (var p in new[] { path, Temp(path), Backup(path) })
+            foreach (var p in new[] { Temp(path), path, Backup(path) })
             {
                 GameState s = null;
                 try { if (File.Exists(p)) s = read(File.ReadAllText(p)); }
                 catch (Exception) { s = null; }
-                if (s == null) continue;
-                if (best == null || s.savedAt > best.savedAt) best = s;
+                if (s != null) return s;
             }
-            return best;
+            return null;
         }
 
         public static void Delete(string path)

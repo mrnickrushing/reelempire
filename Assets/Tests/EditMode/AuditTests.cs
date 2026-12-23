@@ -25,6 +25,15 @@ namespace ReelEmpire.Tests
         }
 
         [Test]
+        public void AClockPutBackDoesNotMakeTheBackupWin()
+        {
+            string p = Path.Combine(_dir, "s.json");
+            SaveFiles.Write(p, Save(500));      // saved while the phone's clock ran ahead
+            SaveFiles.Write(p, Save(100));      // the clock corrected: the newer save carries the earlier time
+            Assert.AreEqual(100, SaveFiles.Load(p, Read).savedAt);
+        }
+
+        [Test]
         public void EachWriteKeepsTheSaveBeforeItAsABackup()
         {
             string p = Path.Combine(_dir, "s.json");
