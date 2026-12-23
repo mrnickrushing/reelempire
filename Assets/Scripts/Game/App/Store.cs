@@ -344,8 +344,9 @@ namespace ReelEmpire.Game
             {
                 if (error != null) { Debug.LogWarning("[RevenueCat] restore: " + error.Message); done(-1); return; }
                 if (era != _era || Switching || GameRoot.Sim == null) { done(-1); return; }   // signed out, switched or deleted meanwhile
-                ReelEmpire.Game.Store.Deliver(ToReceipts(info));      // purchases still owed are paid before ownership is restored
-                done(GameRoot.Sim.RestoreOwned(info.AllPurchasedProductIdentifiers));
+                var receipts = ToReceipts(info);
+                ReelEmpire.Game.Store.Deliver(receipts);      // purchases still owed are paid before ownership is restored
+                done(GameRoot.Sim.RestoreOwned(info.AllPurchasedProductIdentifiers) + GameRoot.Sim.RestoreSeasonPass(receipts));
             });
         }
     }

@@ -168,6 +168,25 @@ namespace ReelEmpire.Core
             return n;
         }
 
+        /// <summary>Restore on a phone whose harbour never knew of it: a Season Pass bought during the season now running
+        /// opens its premium track again. A pass from a season that has closed opens nothing. Returns how many came back.</summary>
+        public int RestoreSeasonPass(IEnumerable<StoreReceipt> receipts)
+        {
+            if (receipts == null) return 0;
+            RollSeason();
+            if (State.seasonPremiumIndex == SeasonIndex) return 0;
+            foreach (var r in receipts)
+            {
+                var p = Product(r.Product);
+                if (p == null || !p.Season || r.At <= 0 || SeasonAt(r.At) != SeasonIndex) continue;
+                if (!string.IsNullOrEmpty(r.Transaction) && !State.transactions.Contains(r.Transaction)) State.transactions.Add(r.Transaction);
+                State.seasonPremiumIndex = SeasonIndex;
+                Changed?.Invoke();
+                return 1;
+            }
+            return 0;
+        }
+
         // ---- what gems buy ----
 
         public sealed class WarpDef { public string Name; public double Hours; public int Gems; }
