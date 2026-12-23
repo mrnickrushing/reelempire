@@ -293,6 +293,21 @@ namespace ReelEmpire.Tests
     public class LiveTests
     {
         [Test]
+        public void ADateSetBackReopensNothingAndKeepsTheSeason()
+        {
+            double t = Sim.SeasonLength * 1000.5;
+            var s = TestGame.New(); s.RealNow = () => t;
+            Assert.That(s.ClaimGift(), Is.Not.Null);
+            s.AddSeasonPoints(77);
+            t -= Sim.SeasonLength;      // the phone's date wrong by a whole season
+            Assert.That(s.GiftReady, Is.False);
+            s.AddSeasonPoints(5);
+            t += Sim.SeasonLength;      // and put right
+            Assert.That(s.State.seasonPoints, Is.EqualTo(77));
+            Assert.That(s.GiftReady, Is.False);
+        }
+
+        [Test]
         public void TheGiftComesOnceADayAndAMissedDayCostsNothing()
         {
             double t = 1_700_000_000;

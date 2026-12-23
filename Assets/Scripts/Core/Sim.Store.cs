@@ -222,7 +222,7 @@ namespace ReelEmpire.Core
             double cash = WarpCash(w);
             if (State.gems < w.Gems || WarpBlocked(w) != null) return false;
             State.gems -= w.Gems;
-            if (State.warpDay != Today) { State.warpDay = Today; State.warpCount = 0; }
+            if (Today > State.warpDay) { State.warpDay = Today; State.warpCount = 0; }
             State.warpCount++;
             Pay(H, cash);
             Touch();

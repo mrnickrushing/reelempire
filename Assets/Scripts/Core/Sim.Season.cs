@@ -71,8 +71,8 @@ namespace ReelEmpire.Core
         /// out as it goes, never lost.</summary>
         void RollSeason()
         {
-            if (State.seasonIndex == SeasonIndex) return;
-            if (State.seasonIndex >= 0 && State.seasonIndex < SeasonIndex)
+            if (SeasonIndex <= State.seasonIndex) return;      // seasons only move on: a clock set back, then put right, clears nothing
+            if (State.seasonIndex >= 0)
             {
                 PayLastSeasonLeft();
                 State.lastSeasonIndex = State.seasonIndex; State.lastSeasonPoints = State.seasonPoints;
@@ -147,7 +147,7 @@ namespace ReelEmpire.Core
         }
 
         /// <summary>Season points come from playing: a level bought, a new species, a task, a voyage, a derby milestone.</summary>
-        public void AddSeasonPoints(int n) { RollSeason(); State.seasonPoints += n; }
+        public void AddSeasonPoints(int n) { RollSeason(); if (State.seasonIndex == SeasonIndex) State.seasonPoints += n; }
 
         public int SeasonTier
         {
