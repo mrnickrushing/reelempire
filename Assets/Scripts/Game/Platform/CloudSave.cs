@@ -87,7 +87,7 @@ namespace ReelEmpire.Game
         public static void Recheck()
         {
             if (!Available) return;
-            if (ErasePending) { TryErase(); return; }      // the copy being deleted is never offered back
+            if (ErasePending) { TryErase(); if (EraseDue) return; }      // the copy being deleted is never offered back
             var meta = Meta();
             if (Step(meta) == CloudStep.Offer && NewerElsewhere != null) NewerElsewhere(meta);
         }
@@ -103,14 +103,14 @@ namespace ReelEmpire.Game
 
         public static CloudMeta Meta()
         {
-            if (!Available || ErasePending) return null;
+            if (!Available || EraseDue) return null;
             return CloudMeta.Parse(CWCloudGet(MetaKey));
         }
 
         /// <summary>The save in iCloud, or null (none, unreadable, or no iCloud). Call at launch.</summary>
         public static GameState Fetch()
         {
-            if (!Available || ErasePending) return null;      // a deleted harbour never comes back from the cloud
+            if (!Available || EraseDue) return null;      // a deleted harbour never comes back from the cloud
             try
             {
                 CWCloudSync();
@@ -131,7 +131,7 @@ namespace ReelEmpire.Game
             if (!Available || s == null) return;
             try
             {
-                if (ErasePending) DropCopy();      // the deletion still owed goes out with this write: the old harbours never stay
+                if (EraseDue) DropCopy();      // the deletion still owed goes out with this write: the old harbours never stay
                 var meta = Meta();
                 if (Step(meta) == CloudStep.Offer) { NewerElsewhere?.Invoke(meta); return; }
                 var mine = new CloudMeta { SavedAt = s.savedAt, Stars = stars, Device = Me };
@@ -146,7 +146,7 @@ namespace ReelEmpire.Game
         /// <summary>A write of this device's is in the cloud: only now does it count as seen (and as the last upload).</summary>
         static void Landed(CloudMeta written, bool hasSave)
         {
-            if (ErasePending && CloudRules.EraseLanded(EraseAskedAt, hasSave, written)) { PlayerPrefs.DeleteKey(ErasePref); PlayerPrefs.Save(); }
+            if (EraseDue && CloudRules.EraseLanded(EraseAskedAt, hasSave, written)) { PlayerPrefs.DeleteKey(ErasePref); PlayerPrefs.DeleteKey(EraseWhosePref); PlayerPrefs.Save(); }
             if (written == null || written.Device != Me) return;
             double seen = CloudRules.SeenAfter(Seen, written, Me);
             if (seen != Seen) Seen = seen;
@@ -167,6 +167,20 @@ namespace ReelEmpire.Game
         /// <summary>The player deleted their harbours and the cloud hasn't confirmed its copy gone yet (signed out of
         /// Play Games, offline, or still reading): it is never taken or offered, and goes as soon as it can.</summary>
         public static bool ErasePending { get { return PlayerPrefs.HasKey(ErasePref); } }
+        const string EraseWhosePref = "cloud.erase.whose";
+        /// <summary>The deletion owed belongs to the Play Games player signed in now (always so on iPhone, where the
+        /// cloud is the phone's own iCloud). Someone else's harbours are never touched by it.</summary>
+        static bool EraseDue
+        {
+            get
+            {
+                if (!ErasePending) return false;
+                if (!PlayCloud.Supported) return true;
+                if (!PlayerPrefs.HasKey(EraseWhosePref)) return true;      // asked for by a build that didn't note the player: as before
+                string whose = PlayerPrefs.GetString(EraseWhosePref, "");
+                return whose.Length > 0 && whose == PlayCloud.PlayerId;
+            }
+        }
         static double EraseAskedAt
         {
             get { double v; return double.TryParse(PlayerPrefs.GetString(ErasePref, "0"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) ? v : 0; }
@@ -179,6 +193,7 @@ namespace ReelEmpire.Game
             PlayerPrefs.DeleteKey(SeenPref);
             PlayerPrefs.DeleteKey(PushedPref);
             PlayerPrefs.SetString(ErasePref, Math.Max(1, SaveSystem.Now).ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+            PlayerPrefs.SetString(EraseWhosePref, PlayCloud.KnownPlayer);
             PlayerPrefs.Save();
             TryErase();
         }
@@ -186,6 +201,12 @@ namespace ReelEmpire.Game
         static void TryErase()
         {
             if (!ErasePending || !Available) return;
+            if (PlayCloud.Supported && PlayerPrefs.HasKey(EraseWhosePref) && PlayerPrefs.GetString(EraseWhosePref, "").Length == 0)
+            {
+                // Deleted without ever having signed in to Play Games here: nothing of this player's was put there.
+                PlayerPrefs.DeleteKey(ErasePref); PlayerPrefs.DeleteKey(EraseWhosePref); PlayerPrefs.Save(); return;
+            }
+            if (!EraseDue) return;      // another player is signed in: the deletion waits for its own
             try { DropCopy(); Commit("", true); if (LandsAtOnce) Landed(null, false); }
             catch (Exception e) { Debug.LogWarning("cloud deletion not sent: " + e.Message); }
         }

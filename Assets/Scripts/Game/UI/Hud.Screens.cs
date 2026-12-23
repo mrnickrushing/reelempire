@@ -786,6 +786,7 @@ namespace ReelEmpire.Game
             y = Entry(y, Ui.Art("star"), Color.white, "Enjoying Reel Empire?", "Rate it on " + Store.StoreName + ".", "RATE", Ui.Gold, () => { Telemetry.Log("Rate.settingsTapped"); OpenStoreReview(); });
             y = Entry(y, Ui.Ic("gift"), Ui.Ink, "Tell a friend", "Send a friend the link to Reel Empire.", "SHARE", Ui.Green, () => { Telemetry.Log("Share.invited"); Share.Text(Invitation); });
             y = Entry(y, Ui.Ic("lock"), Ui.Ink, "Privacy policy", "What the game keeps and what it never does.", "READ", Ui.Blue, () => Application.OpenURL(PrivacyUrl));
+            if (Ads.PrivacyRowNeeded) y = Entry(y, Ui.Ic("lock"), Ui.Ink, "Advert privacy", "Change what you agreed to for adverts.", "CHANGE", Ui.Blue, () => Ads.PrivacyChoices(ok => { if (!ok && Hud.Instance != null) Hud.Instance.Toast("That didn't open. Try again in a moment."); }));
             y = Entry(y, Ui.Ic("bell"), Ui.Ink, "Help and support", "Questions, problems, a purchase that went wrong.", "OPEN", Ui.Blue, () => Application.OpenURL(SupportUrl));
             y = Entry(y, Ui.Ic("wrench"), Ui.Ink, "Send feedback", "Tell us what to fix or add. Opens an email to " + MailAddress + ".", "WRITE", Ui.Blue, MailTheHarbourmaster);
             y = Entry(y, Ui.Ic("medal"), Ui.Ink, "Credits", "The free models, fonts, icons and sounds this game is built with.", "SHOW", Ui.Blue, ShowCredits);

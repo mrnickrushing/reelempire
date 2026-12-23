@@ -42,6 +42,9 @@ namespace ReelEmpire.Game
         public static string PlayerName { get; private set; } = "";
         /// <summary>Play Games' id for the signed-in player ("" when signed out).</summary>
         public static string PlayerId { get; private set; } = "";
+        const string KnownPref = "play.known";
+        /// <summary>Whose saved game this phone holds: the player signed in now, else the last one who was.</summary>
+        public static string KnownPlayer { get { return PlayerId.Length > 0 ? PlayerId : PlayerPrefs.GetString(KnownPref, ""); } }
 
         /// <summary>A score or feat posted to Play Games came back: the ticket it was sent with and whether it was taken.</summary>
         public static event Action<string, bool> Posted;
@@ -213,6 +216,7 @@ namespace ReelEmpire.Game
             PlayerName = p.Length > 1 ? p[1] : "";
             string before = PlayerId;
             PlayerId = p.Length > 0 ? p[0] : "";
+            if (PlayerId.Length > 0 && PlayerPrefs.GetString(KnownPref, "") != PlayerId) { PlayerPrefs.SetString(KnownPref, PlayerId); PlayerPrefs.Save(); }
             _checking = -1;
             bool was = SignedIn;
             if (was && before != PlayerId) Forget();   // another player now: nothing of the last one's save carries over
