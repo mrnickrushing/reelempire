@@ -201,7 +201,7 @@ namespace ReelEmpire.Core
         /// <summary>Warps a day. Bought back to back they compound (warp, buy docks, earn faster, warp again), so the
         /// first water could be left behind in minutes: they open in the second and are rationed.</summary>
         public const int WarpsPerDay = 3;
-        public int WarpsLeft { get { return State.warpDay == Today ? Math.Max(0, WarpsPerDay - State.warpCount) : WarpsPerDay; } }
+        public int WarpsLeft { get { return Today > State.warpDay ? WarpsPerDay : Math.Max(0, WarpsPerDay - State.warpCount); } }
 
         /// <summary>The steady pace without the Tide Boost (the boost is for playing, as with away earnings).</summary>
         public double WarpCash(WarpDef w) { return IdleRate(H) / (Boosted ? BoostMult : 1) * w.Hours * 3600; }

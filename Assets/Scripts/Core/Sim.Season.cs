@@ -61,7 +61,9 @@ namespace ReelEmpire.Core
         // ---- the season pass ----
 
         public const int SeasonTiers = 30;
-        public long SeasonIndex { get { return (long)Math.Floor(RealNow() / SeasonLength); } }
+        /// <summary>The season being played: the clock's, but never one before the season already saved, so a date set back
+        /// leaves the pass, its points and its theme where they were.</summary>
+        public long SeasonIndex { get { return Math.Max((long)Math.Floor(RealNow() / SeasonLength), State.seasonIndex); } }
         public static int TierNeed(int tier) { return 120 + tier * 30; }     // points to go from this tier to the next
 
         public static long SeasonAt(double realTime) { return (long)Math.Floor(realTime / SeasonLength); }
@@ -147,7 +149,7 @@ namespace ReelEmpire.Core
         }
 
         /// <summary>Season points come from playing: a level bought, a new species, a task, a voyage, a derby milestone.</summary>
-        public void AddSeasonPoints(int n) { RollSeason(); if (State.seasonIndex == SeasonIndex) State.seasonPoints += n; }
+        public void AddSeasonPoints(int n) { RollSeason(); State.seasonPoints += n; }
 
         public int SeasonTier
         {

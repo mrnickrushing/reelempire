@@ -303,7 +303,7 @@ namespace ReelEmpire.Tests
             Assert.That(s.GiftReady, Is.False);
             s.AddSeasonPoints(5);
             t += Sim.SeasonLength;      // and put right
-            Assert.That(s.State.seasonPoints, Is.EqualTo(77));
+            Assert.That(s.State.seasonPoints, Is.EqualTo(82));
             Assert.That(s.GiftReady, Is.False);
         }
 

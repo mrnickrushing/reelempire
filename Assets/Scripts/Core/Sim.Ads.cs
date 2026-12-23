@@ -14,7 +14,7 @@ namespace ReelEmpire.Core
     {
         public const int AdsPerDay = 6;
 
-        public int AdsLeft { get { return State.adDay == Today ? Math.Max(0, AdsPerDay - State.adCount) : AdsPerDay; } }
+        public int AdsLeft { get { return Today > State.adDay ? AdsPerDay : Math.Max(0, AdsPerDay - State.adCount); } }
 
         public double BoostHour { get { return BoostLasts * (Logbook("tide") ? 1.5 : 1); } }
 
