@@ -61,7 +61,9 @@ namespace ReelEmpire.Core
         // ---- the season pass ----
 
         public const int SeasonTiers = 30;
-        public long SeasonIndex { get { return (long)Math.Floor(RealNow() / SeasonLength); } }
+        /// <summary>The season being played: the clock's, but never one before the season already saved, so a date set back
+        /// leaves the pass, its points and its theme where they were.</summary>
+        public long SeasonIndex { get { return Math.Max((long)Math.Floor(RealNow() / SeasonLength), State.seasonIndex); } }
         public static int TierNeed(int tier) { return 120 + tier * 30; }     // points to go from this tier to the next
 
         public static long SeasonAt(double realTime) { return (long)Math.Floor(realTime / SeasonLength); }
@@ -71,8 +73,8 @@ namespace ReelEmpire.Core
         /// out as it goes, never lost.</summary>
         void RollSeason()
         {
-            if (State.seasonIndex == SeasonIndex) return;
-            if (State.seasonIndex >= 0 && State.seasonIndex < SeasonIndex)
+            if (SeasonIndex <= State.seasonIndex) return;      // seasons only move on: a clock set back, then put right, clears nothing
+            if (State.seasonIndex >= 0)
             {
                 PayLastSeasonLeft();
                 State.lastSeasonIndex = State.seasonIndex; State.lastSeasonPoints = State.seasonPoints;

@@ -35,11 +35,11 @@ namespace ReelEmpire.Core
             new GiftDef { Name = "60 gems", Gems = 60 },
         };
 
-        public bool GiftReady { get { return State.giftDay != Today; } }
+        public bool GiftReady { get { return Today > State.giftDay; } }      // a later day only: a date set back reopens nothing
         /// <summary>Which of the seven gifts is next. It moves on with every day played and never starts again: a missed
         /// day costs nothing.</summary>
         public int GiftIndex { get { return State.giftStreak % Gifts.Length; } }
-        public double GiftIn { get { return 86400 - ((RealNow() + UtcOffset) % 86400 + 86400) % 86400; } }
+        public double GiftIn { get { return 86400 - ((RealNow() + UtcOffset) % 86400 + 86400) % 86400 + Math.Max(0, State.giftDay - Today) * 86400.0; } }
 
         public GiftDef ClaimGift()
         {
@@ -65,7 +65,7 @@ namespace ReelEmpire.Core
 
         void RollTasks()
         {
-            if (State.taskDay == Today && State.taskBase.Count == Tasks.Length) return;
+            if (Today <= State.taskDay && State.taskBase.Count == Tasks.Length) return;
             State.taskDay = Today; State.taskClaimed = 0;
             State.taskBase.Clear();
             foreach (var t in Tasks) State.taskBase.Add(t.Count(State));
