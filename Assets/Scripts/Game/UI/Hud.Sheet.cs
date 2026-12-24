@@ -86,7 +86,7 @@ namespace ReelEmpire.Game
 
             // Left: the name, the level on a badge, the way to the next milestone.
             var badge = Ui.ArtImg("Lv", left, "badge", Ui.Blue, 0); badge.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 0), new Vector2(124, 132));
-            var lvk = Ui.Label("K", badge.transform, "LEVEL", 20, Color.white); lvk.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -22), new Vector2(120, 24)); lvk.Stroke(1.5f);
+            var lvk = Ui.Label("K", badge.transform, "LEVEL", 20, Color.white).Readable(); lvk.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -22), new Vector2(120, 24)); lvk.Stroke(1.5f);
             var lvn = Ui.Label("N", badge.transform, lv.ToString(), 52, Color.white); lvn.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -6), new Vector2(120, 60)); lvn.Stroke(2.5f);
             var t = Ui.Label("Title", left, title, 44, Ui.Ink, TextAnchor.UpperLeft); t.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(138, -6), new Vector2(270, 100));
             t.resizeTextForBestFit = true; t.resizeTextMinSize = 28; t.resizeTextMaxSize = 44;
@@ -139,7 +139,7 @@ namespace ReelEmpire.Game
                 var hl = Ui.Label("H", pill.transform, verdict ?? "Not enough cash for a level yet", 32, verdict == null ? Ui.Dim : helps ? new Color(0.1f, 0.5f, 0.24f) : new Color(0.78f, 0.28f, 0.16f), TextAnchor.MiddleLeft);
                 hl.rectTransform.Fill(); hl.rectTransform.offsetMin = new Vector2(20, 4); hl.rectTransform.offsetMax = new Vector2(-12, 0);
                 hl.resizeTextForBestFit = true; hl.resizeTextMinSize = 20; hl.resizeTextMaxSize = 32; hl.horizontalOverflow = HorizontalWrapMode.Wrap; hl.verticalOverflow = VerticalWrapMode.Truncate;
-                var dl = Ui.Label("D", mid, detail ?? "", 20, Ui.Dim, TextAnchor.MiddleLeft, false); dl.rectTransform.Band(true, -60, 38);
+                var dl = Ui.Label("D", mid, detail ?? "", 20, Ui.Dim, TextAnchor.MiddleLeft, false).Readable(); dl.rectTransform.Band(true, -60, 38);
                 dl.resizeTextForBestFit = true; dl.resizeTextMinSize = 14; dl.resizeTextMaxSize = 20; dl.rectTransform.offsetMin = new Vector2(12, dl.rectTransform.offsetMin.y);
                 y = -100;
             }
@@ -212,7 +212,7 @@ namespace ReelEmpire.Game
                 var row = Ui.ArtImg("Skipper", right, "card", has ? new Color(0.72f, 0.93f, 0.76f) : Ui.Card, 26); row.rectTransform.Band(true, 0, 84);
                 string who = stage == Stage.Berth ? "Skipper" : stage == Stage.Dock ? "Head porter" : "Market manager";
                 var nm = Ui.Label("N", row.transform, who, 30, Ui.Ink, TextAnchor.UpperLeft); nm.rectTransform.Fill(); nm.rectTransform.offsetMin = new Vector2(20, 0); nm.rectTransform.offsetMax = new Vector2(0, -8);
-                var w = Ui.Label("W", row.transform, has ? "On the job: no taps needed" : "Works without tapping", 22, Ui.Dim, TextAnchor.LowerLeft, false); w.rectTransform.Fill(); w.rectTransform.offsetMin = new Vector2(20, 12);
+                var w = Ui.Label("W", row.transform, has ? "On the job: no taps needed" : "Works without tapping", 22, Ui.Dim, TextAnchor.LowerLeft, false).Readable(); w.rectTransform.Fill(); w.rectTransform.offsetMin = new Vector2(20, 12);
                 if (!has)
                 {
                     double cost = s.SkipperCost(h, stage, berth);

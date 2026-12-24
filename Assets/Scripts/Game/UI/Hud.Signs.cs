@@ -22,6 +22,7 @@ namespace ReelEmpire.Game
             var b = Ui.Button("Sign", _signs, null, new Color(0, 0, 0, 0), tap, 30);
             var rt = (RectTransform)b.transform; rt.sizeDelta = new Vector2(width, 64); rt.anchorMin = rt.anchorMax = Vector2.zero; rt.pivot = new Vector2(0.5f, 0);
             var img = b.GetComponent<Image>(); img.sprite = Ui.Art("tag", 30); img.type = Image.Type.Sliced; img.color = Color.white;
+            img.raycastPadding = new Vector4(0, -16, 0, -16);      // the sign stays 64 tall, the finger gets 96 (44 points on a notched iPhone)
             var l = Ui.Label("L", rt, "", 34, Ui.Ink); l.rectTransform.Fill(); l.rectTransform.offsetMin = new Vector2(10, 8); l.rectTransform.offsetMax = new Vector2(-46, 0);
             var up = Ui.ArtImg("Up", rt, "badge", Ui.Green, 0); up.rectTransform.Place(new Vector2(1, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-22, 6), new Vector2(54, 58));
             var arrow = Ui.ArtImg("A", up.transform, "up", Color.white, 0); arrow.rectTransform.Fill(14); arrow.rectTransform.offsetMin = new Vector2(14, 18);

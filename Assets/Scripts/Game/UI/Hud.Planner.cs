@@ -55,11 +55,11 @@ namespace ReelEmpire.Game
             var panel = Ui.ArtImg("Feature", _list, "card", new Color(0.86f, 0.95f, 0.98f), 26);
             panel.rectTransform.Band(true, 0, 236, 4);
             var tab = Ui.ArtImg("Tab", panel.transform, "tag", Ui.Coral, 30); tab.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(16, -12), new Vector2(s.State.pinned == sp.Id ? 200 : 256, 42));
-            var tl = Ui.Label("T", tab.transform, s.State.pinned == sp.Id ? "YOUR TARGET" : got ? "A RECORD TO BEAT" : "GO AFTER THIS ONE", 22, Color.white); tl.rectTransform.Fill(); tl.rectTransform.offsetMin = new Vector2(0, 4); tl.Stroke(1.5f);
+            var tl = Ui.Label("T", tab.transform, s.State.pinned == sp.Id ? "YOUR TARGET" : got ? "A RECORD TO BEAT" : "GO AFTER THIS ONE", 22, Color.white).Readable(); tl.rectTransform.Fill(); tl.rectTransform.offsetMin = new Vector2(0, 4); tl.Stroke(1.5f);
             var pic = Ui.Img("Pic", panel.transform, got ? Color.white : new Color(0.086f, 0.196f, 0.31f, 0.45f)); pic.sprite = SpeciesPicture(sp); pic.preserveAspect = true;
             pic.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(34, -10), new Vector2(210, 140));
             var band = Ui.ArtImg("Band", panel.transform, "well", RarityInk[(int)sp.Rarity], 20); band.rectTransform.Place(new Vector2(0, 0), new Vector2(0, 0), new Vector2(54, 14), new Vector2(170, 32));
-            var rl = Ui.Label("R", band.transform, RarityNames[(int)sp.Rarity], 18, Color.white); rl.rectTransform.Fill();
+            var rl = Ui.Label("R", band.transform, RarityNames[(int)sp.Rarity], 18, Color.white).Readable(); rl.rectTransform.Fill();
 
             var name = Ui.Label("N", panel.transform, (got ? sp.Name : sp.Name + "  <size=24><color=#5A6E82>not in your book</color></size>") + (p.BitingNow ? "  <size=24><color=#1E9E4A>BITING NOW</color></size>" : ""), 38, Ui.Ink, TextAnchor.UpperLeft);
             name.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(276, -30), new Vector2(760, 50));
@@ -69,7 +69,7 @@ namespace ReelEmpire.Game
                 + (got ? Line("BEST", e.best.ToString(e.best < 10 ? "0.0" : "0") + " kg of up to " + sp.MaxKg.ToString("0") + " kg") + "     " : "") + Line("BAIT", p.Bait);
             var fl = Ui.Label("F", panel.transform, facts, 24, Ui.Ink, TextAnchor.UpperLeft, false); fl.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(276, -84), new Vector2(760, 70));
             fl.resizeTextForBestFit = true; fl.resizeTextMinSize = 16; fl.resizeTextMaxSize = 24; fl.lineSpacing = 1.15f;
-            var nx = Ui.Label("X", panel.transform, "<b>Now:</b> " + p.Next, 23, new Color(0.1f, 0.42f, 0.55f), TextAnchor.UpperLeft, false); nx.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(276, -160), new Vector2(760, 64));
+            var nx = Ui.Label("X", panel.transform, "<b>Now:</b> " + p.Next, 23, new Color(0.1f, 0.42f, 0.55f), TextAnchor.UpperLeft, false).Readable(); nx.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(276, -160), new Vector2(760, 64));
             nx.resizeTextForBestFit = true; nx.resizeTextMinSize = 16; nx.resizeTextMaxSize = 23; nx.verticalOverflow = VerticalWrapMode.Truncate;
 
             // The ways to go after it, most direct first (at most three buttons in the column).

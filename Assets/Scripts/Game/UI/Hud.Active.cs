@@ -129,7 +129,7 @@ namespace ReelEmpire.Game
             ticket.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), at, new Vector2(900, 128));
             var pic = Ui.Img("Fish", ticket.transform, Color.white); pic.sprite = SpeciesPicture(fish); pic.preserveAspect = true;
             pic.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(20, 0), new Vector2(170, 104));
-            var who = Ui.Label("Who", ticket.transform, "ORDER  ·  " + Sim.ErrandCustomer.ToUpperInvariant(), 22, Ui.Dim, TextAnchor.UpperLeft);
+            var who = Ui.Label("Who", ticket.transform, "ORDER  ·  " + Sim.ErrandCustomer.ToUpperInvariant(), 22, Ui.Dim, TextAnchor.UpperLeft).Readable();
             who.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(210, -14), new Vector2(560, 30));
             var what = Ui.Label("What", ticket.transform, "1 " + fish.Name + ", caught by hand", 32, Ui.Ink, TextAnchor.UpperLeft);
             what.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(210, -48), new Vector2(520, 42));
