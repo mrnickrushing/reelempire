@@ -71,9 +71,9 @@ namespace ReelEmpire.Game
             var c = s.Contract; bool contract = c != null && s.ContractOn;
             bool on = (errand || contract) && !ScreenOpen;
             if (_task.gameObject.activeSelf != on) _task.gameObject.SetActive(on);
-            // The seasonal button sits where the strip ends: while the strip is up it steps across beside FISH.
+            // The seasonal button sits where the strip ends: while the strip or the target card is up it steps across beside FISH.
             RectTransform xmas;
-            if (_nav.TryGetValue("christmas", out xmas) && xmas != null) { RectTransform fish; bool rod = _nav.TryGetValue("angling", out fish) && fish != null && fish.gameObject.activeSelf; xmas.anchoredPosition = !on ? new Vector2(84, 370) : new Vector2(rod ? 214 : 84, 210); }      // NavButton lifts every button 34 for its label: left out here, XMAS sat on top of FISH
+            if (_nav.TryGetValue("christmas", out xmas) && xmas != null) { RectTransform fish; bool rod = _nav.TryGetValue("angling", out fish) && fish != null && fish.gameObject.activeSelf; xmas.anchoredPosition = !on && !(_targetCard != null && _targetCard.gameObject.activeSelf) ? new Vector2(84, 370) : new Vector2(rod ? 214 : 84, 210); }      // NavButton lifts every button 34 for its label: left out here, XMAS sat on top of FISH
             if (!on) return;
             float t = Time.unscaledTime;
             bool button = errand || s.ContractDone;
