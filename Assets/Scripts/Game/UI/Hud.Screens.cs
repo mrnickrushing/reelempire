@@ -308,7 +308,7 @@ namespace ReelEmpire.Game
                 GameRoot.Instance.Save(); ShowCrew();
             };
             double day = s.CardDayValue;
-            string lasting = day > 0 ? " <b>For good:</b> a Rare hand on duty at your slowest stage adds about +" + Format.Money(day) + " a day at your pace." : "";
+            string lasting = day > 0 ? " <color=#1A6B8C>For good:</color> a Rare hand on duty at your slowest stage adds about +" + Format.Money(day) + " a day at your pace." : "";
             y = Entry(y, Ui.Art("star"), Color.white, "Crew chest", (s.ChestFree ? "One card. Your free chest is ready." : "One card. The next free chest is ready in " + Format.Time(s.ChestIn) + ".") + lasting,
                 s.ChestFree ? "OPEN FREE" : Sim.ChestGems + " GEMS", s.ChestFree ? Ui.Gold : Ui.Grape, () => got(S.OpenChest(!S.ChestFree)), null, s.ChestFree);
             var odds = Ui.Label("Odds", _list, "Odds: Common " + Sim.ChestOdds[0] + "%  ·  Rare " + Sim.ChestOdds[1] + "%  ·  Epic " + Sim.ChestOdds[2] + "%  ·  Legendary " + Sim.ChestOdds[3] + "%.  The " + Sim.ChestPity + "th chest without an Epic or better always holds one, and the " + Sim.LegendPity + "th without a Legendary holds Captain Brannock.", 24, Ui.Dim, TextAnchor.MiddleLeft, false);
@@ -497,7 +497,7 @@ namespace ReelEmpire.Game
             Telemetry.Log("Starter.offered", ("Starter.variant", S.StarterVariant));
             var card = Card(900, 560, "A HAND ON DECK?");
             var star = Ui.ArtImg("Star", card, "gem", Color.white, 0); star.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(60, 30), new Vector2(170, 176));
-            var t = Ui.Label("T", card, "<b>" + prod.Name + "</b>\n250 gems, plus an extra porter and an extra truck in every harbour, for good.\n<color=#1E7A3E>" + S.PurchaseBenefit(prod.Id) + "</color>\n\nOne time only. You can always find it in the SHOP.", 30, Ui.Ink, TextAnchor.UpperLeft, false);
+            var t = Ui.Label("T", card, "<color=#1A6B8C>" + prod.Name + "</color>\n250 gems, plus an extra porter and an extra truck in every harbour, for good.\n<color=#1E7A3E>" + S.PurchaseBenefit(prod.Id) + "</color>\n\nOne time only. You can always find it in the SHOP.", 30, Ui.Ink, TextAnchor.UpperLeft, false);
             t.resizeTextForBestFit = true; t.resizeTextMinSize = 20; t.resizeTextMaxSize = 30;
             t.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(270, -100), new Vector2(580, 280));
             var buy = Ui.Button("Buy", card, "BUY  " + Store.Price(prod), Ui.Green, () => { CloseCard(); Store.Buy(prod, (ok, msg) => { Toast(msg); if (ok) { Sfx.Play("confirm"); Haptics.Success(); } }); }, 44);
@@ -599,12 +599,13 @@ namespace ReelEmpire.Game
             }
             var all = Book.In(_bookHarbour);
             int trophyPct = Mathf.RoundToInt((float)((s.TrophyMult - 1) * 100));
-            var count = Ui.Label("C", p, s.CaughtIn(_bookHarbour) + " / " + all.Count + (s.PageComplete(_bookHarbour) && _bookHarbour != Sim.Festive ? "  +10% here" : ""), 28, Ui.Ink, TextAnchor.MiddleRight);
-            count.rectTransform.Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-44, -140), new Vector2(300, 40));
             var hall = Ui.Button("Hall", p, "TROPHIES" + (trophyPct > 0 ? "  +" + trophyPct + "%" : ""), Ui.Gold, () => OpenHall(null, () => Open(Page.Book)), 24);
             ((RectTransform)hall.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-40, -72), new Vector2(250, 66));
             // The planner: one fish worth going after now, with the ways to go after it; then the filters.
             float top = BookFeature(all);
+            // The count sits beside the filters: up by the help line it ran into the words.
+            var count = Ui.Label("C", _list, s.CaughtIn(_bookHarbour) + " / " + all.Count + (s.PageComplete(_bookHarbour) && _bookHarbour != Sim.Festive ? "  +10% here" : ""), 28, Ui.Ink, TextAnchor.MiddleRight);
+            count.rectTransform.Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-8, top - 13), new Vector2(300, 40));
             top = BookFilters(top);
             var shown = all.FindAll(sp => BookFilterKeeps(sp));
             if (_bookFilter == "records") shown.Sort((a, b) => RecordRoom(b).CompareTo(RecordRoom(a)));
@@ -673,7 +674,7 @@ namespace ReelEmpire.Game
                 var w = Sim.Warps[i]; int k = i; double cash = s.WarpCash(w); string blocked = s.WarpBlocked(w);
                 string toward; double share = s.WarpShare(w, out toward);
                 string now = toward == null ? "" : share >= 0.995 ? ", enough for " + (toward == "sailing on" ? "the voyage on" : toward) + " today" : ", about " + Mathf.Max(1, Mathf.RoundToInt((float)share * 100)) + "% of the way to " + toward;
-                y = Entry(y, Ui.Art("coin"), Color.white, w.Name, blocked ?? "<b>Now:</b> +" + Format.Money(cash) + " (" + (w.Hours < 24 ? w.Hours + " hour" + (w.Hours > 1 ? "s" : "") : "a whole day") + " of work at once" + now + "). Gone once spent: a crew card works for good.",
+                y = Entry(y, Ui.Art("coin"), Color.white, w.Name, blocked ?? "<color=#1A6B8C>Now:</color> +" + Format.Money(cash) + " (" + (w.Hours < 24 ? w.Hours + " hour" + (w.Hours > 1 ? "s" : "") : "a whole day") + " of work at once" + now + "). Gone once spent: a crew card works for good.",
                     w.Gems + " GEMS", Ui.Grape, blocked == null && s.State.gems >= w.Gems ? (Action)(() => { if (S.BuyWarp(k)) { Sfx.Play("coin", 0.9f); Toast("+" + Format.Money(cash)); GameRoot.Instance.Save(); ShowShop(); } }) : null);
             }
             y = Heading(y, "FOR GOOD: bought once, kept for ever");
@@ -845,11 +846,11 @@ namespace ReelEmpire.Game
 
         const string CreditsText =
             "Reel Empire: Idle Tycoon is made by Rushing Technologies.\n\n" +
-            "<b>Models</b>\nBoats, the truck, trees, rocks, props and the porters: Kenney (kenney.nl), CC0.\n" +
+            "<color=#1A6B8C>Models</color>\nBoats, the truck, trees, rocks, props and the porters: Kenney (kenney.nl), CC0.\n" +
             "Barns, market stalls, docks, fish and sea creatures: Quaternius (quaternius.com), CC0. Lighthouse: MaverickFX, CC0.\n" +
             "Octopus, Lobster, Eels, Trout, Halibut, Kingfish, Seahorse, Shark and Fish: Poly by Google, CC BY 3.0. Shrimp: jeremy, CC BY 3.0. Fish: Kenney, CC0. (poly.pizza)\n\n" +
-            "<b>Fonts</b>\nLilita One by Juan Montoreano and Fredoka by Milena Brandão and Hafontia, SIL Open Font License.\n\n" +
-            "<b>Sound</b>\nInterface sounds: Kenney, CC0.\n\n<b>Icons</b>\nFont Awesome Free by Fonticons, Inc. (fontawesome.com), CC BY 4.0.\n\n<b>Sky</b>\nPoly Haven, CC0.\n\nThank you for playing.";
+            "<color=#1A6B8C>Fonts</color>\nLilita One by Juan Montoreano and Fredoka by Milena Brandão and Hafontia, SIL Open Font License.\n\n" +
+            "<color=#1A6B8C>Sound</color>\nInterface sounds: Kenney, CC0.\n\n<color=#1A6B8C>Icons</color>\nFont Awesome Free by Fonticons, Inc. (fontawesome.com), CC BY 4.0.\n\n<color=#1A6B8C>Sky</color>\nPoly Haven, CC0.\n\nThank you for playing.";
 
         void ShowCredits()
         {

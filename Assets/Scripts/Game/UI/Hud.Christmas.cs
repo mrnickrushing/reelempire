@@ -39,7 +39,7 @@ namespace ReelEmpire.Game
             var card = Card(1100, 660, "MERRY CHRISTMAS");
             var days = Ui.Label("Days", card, left == 1 ? "Last day of Christmas at the harbour!" : left + " days of Christmas left at the harbour", 36, Berry, TextAnchor.MiddleCenter, false);
             days.rectTransform.Band(true, -104, 50, 40);
-            string Line(string head, string body) { return "<b>" + head + "</b>   <color=#5A6E82>" + body + "</color>\n"; }
+            string Line(string head, string body) { return "" + head + "   <color=#5A6E82>" + body + "</color>\n"; }
             int today = s.AdventToday;
             string door = today == 0 ? "Every door is out. Missed ones still open for " + Sim.MissedDoorGems + " gems until tonight."
                 : s.AdventOpened(today) ? "Today's door is open. Come back tomorrow for the next."
@@ -77,7 +77,7 @@ namespace ReelEmpire.Game
                 tile.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(x0 + i % cols * (w + gap), y - (i / cols) * (hgt + gap)), new Vector2(w, hgt));
                 var num = Ui.Label("N", tile.transform, d.ToString(), 46, opened ? Holly : future ? new Color(0.5f, 0.54f, 0.6f) : Berry); num.rectTransform.Band(true, -6, 56, 6);
                 var what = Ui.Label("W", tile.transform, Sim.Advent[d - 1].Text, 19, Ui.Dim, TextAnchor.MiddleCenter, false); what.rectTransform.Band(true, -60, 46, 8);
-                what.resizeTextForBestFit = true; what.resizeTextMinSize = 13; what.resizeTextMaxSize = 19;
+                what.resizeTextForBestFit = true; what.resizeTextMinSize = 13; what.resizeTextMaxSize = 19; what.verticalOverflow = VerticalWrapMode.Truncate;      // without this it never shrinks, and three lines run into the tag
                 string tag = opened ? "OPENED" : isToday ? "OPEN" : cost > 0 ? cost + " GEMS" : "";
                 if (tag != "")
                 {

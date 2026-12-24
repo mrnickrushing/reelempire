@@ -16,18 +16,18 @@ namespace ReelEmpire.Game
     {
         static readonly Dictionary<string, string> Coach = new Dictionary<string, string>
         {
-            { "cast", "That's your rowboat. <b>Tap it</b> and off it goes fishing!" },
-            { "haul", "Fish on the quay! <b>Tap the porter</b> to carry the crate up to the hall." },
-            { "sell", "Now <b>tap the truck</b>. It takes the fish to market, and that's money." },
-            { "level5", "Tap the <b>number over the jetty</b>, then UPGRADE. Every level catches more." },
-            { "skipper", "Tired of tapping? In the same panel, <b>hire a skipper</b>. The first one's on me." },
-            { "level10", "Keep going to <b>level 10</b>: the catch doubles. Milestones at 10, 25, 50 and 100 are worth chasing." },
-            { "berth2", "Save up and tap <b>+ DOCK</b> out on the next pier. A new dock lands far more than the old one." },
-            { "dock5", "The four circles at the bottom are your harbour: boats, porters, hall, market. The <b>red one is too slow</b>. Tap it and upgrade the porters." },
-            { "dockskipper", "A <b>head porter</b> keeps them moving without a tap. Hire one in the porters' panel." },
-            { "clean", "Cleaned fish sell for half as much again. Buy the <b>Cleaning Line</b> in the hall." },
-            { "marketskipper", "One more: a <b>market manager</b> for the trucks. Then the harbour earns while you're away." },
-            { "berth3", "You're running a real harbour now. Open the <b>third dock</b> and I'll leave you to it." },
+            { "cast", "That's your rowboat. <color=#1A6B8C>Tap it</color> and off it goes fishing!" },
+            { "haul", "Fish on the quay! <color=#1A6B8C>Tap the porter</color> to carry the crate up to the hall." },
+            { "sell", "Now <color=#1A6B8C>tap the truck</color>. It takes the fish to market, and that's money." },
+            { "level5", "Tap the <color=#1A6B8C>number over the jetty</color>, then UPGRADE. Every level catches more." },
+            { "skipper", "Tired of tapping? In the same panel, <color=#1A6B8C>hire a skipper</color>. The first one's on me." },
+            { "level10", "Keep going to <color=#1A6B8C>level 10</color>: the catch doubles. Milestones at 10, 25, 50 and 100 are worth chasing." },
+            { "berth2", "Save up and tap <color=#1A6B8C>+ DOCK</color> out on the next pier. A new dock lands far more than the old one." },
+            { "dock5", "The four circles at the bottom are your harbour: boats, porters, hall, market. The <color=#1A6B8C>red one is too slow</color>. Tap it and upgrade the porters." },
+            { "dockskipper", "A <color=#1A6B8C>head porter</color> keeps them moving without a tap. Hire one in the porters' panel." },
+            { "clean", "Cleaned fish sell for half as much again. Buy the <color=#1A6B8C>Cleaning Line</color> in the hall." },
+            { "marketskipper", "One more: a <color=#1A6B8C>market manager</color> for the trucks. Then the harbour earns while you're away." },
+            { "berth3", "You're running a real harbour now. Open the <color=#1A6B8C>third dock</color> and I'll leave you to it." },
         };
         const string LastCoached = "berth3";
 
@@ -55,7 +55,7 @@ namespace ReelEmpire.Game
         {
             var card = Card(940, 560, "WELCOME, SKIPPER");
             var p = Portrait(card, 220); p.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(50, 20), p.rectTransform.sizeDelta);
-            var t = Ui.Label("T", card, "I'm <b>Marta</b>. This old jetty on Stillwater Lake is yours now, and so is the rowboat.\n\nCatch fish, sell them, and we'll build this place into a fishing empire.", 34, Ui.Ink, TextAnchor.UpperLeft, false);
+            var t = Ui.Label("T", card, "I'm <color=#1A6B8C>Marta</color>. This old jetty on Stillwater Lake is yours now, and so is the rowboat.\n\nCatch fish, sell them, and we'll build this place into a fishing empire.", 34, Ui.Ink, TextAnchor.UpperLeft, false);
             t.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(300, -96), new Vector2(590, 280));
             var go = Ui.Button("Go", card, "LET'S FISH!", Ui.Green, () => { S.State.tutorialStep = 1; Telemetry.Log("Tutorial.started"); CloseCard(); GameRoot.Instance.Save(); }, 46);
             ((RectTransform)go.transform).Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(120, 40), new Vector2(420, 116));
@@ -102,7 +102,7 @@ namespace ReelEmpire.Game
             }
             if (on && g != null)
             {
-                string line = S.GoalDone ? "Nicely done! <b>Tap CLAIM</b> on the goal card for your reward." : Coach[g.Id];
+                string line = S.GoalDone ? "Nicely done! <color=#1A6B8C>Tap CLAIM</color> on the goal card for your reward." : Coach[g.Id];
                 string key = g.Id + (S.GoalDone ? "!" : "");
                 if (_coachFor != key)
                 {
@@ -126,23 +126,23 @@ namespace ReelEmpire.Game
         static readonly Lesson[] Lessons =
         {
             new Lesson { Feature = "crew", Short = "Hands from chests speed up a stage and have a skill to set off.", Title = "THE CREW", Opens = "With your third dock", Go = "OPEN CREW", Do = h => h.Open(Page.Crew),
-                Text = "Hands come out of <b>chests</b>, and there's a free one waiting.\n\nPut a hand <b>on duty</b> and their part of the harbour runs faster. Each has a <b>skill</b> too: the round buttons on the right set it off for a short burst." },
+                Text = "Hands come out of <color=#1A6B8C>chests</color>, and there's a free one waiting.\n\nPut a hand <color=#1A6B8C>on duty</color> and their part of the harbour runs faster. Each has a <color=#1A6B8C>skill</color> too: the round buttons on the right set it off for a short burst." },
             new Lesson { Feature = "angling", Short = "Cast, strike and reel for bigger, rarer fish. As often as you like.", Title = "FISH BY HAND", Opens = "With your second dock, once Marta has shown you round", Go = "LET'S FISH", Do = h => h.OpenAngling(),
-                Text = "Fancy a go yourself? <b>Cast</b> for the gold water, <b>strike</b> when the float dips, then <b>hold to reel</b> and ease off when the fish runs.\n\nFish caught by hand are bigger and rarer, and you can fish as often as you like." },
+                Text = "Fancy a go yourself? <color=#1A6B8C>Cast</color> for the gold water, <color=#1A6B8C>strike</color> when the float dips, then <color=#1A6B8C>hold to reel</color> and ease off when the fish runs.\n\nFish caught by hand are bigger and rarer, and you can fish as often as you like." },
             new Lesson { Feature = "works", Short = "Buildings on the plots that help the whole harbour.", Title = "HARBOUR WORKS", Opens = "With your third dock, once Marta has shown you round", Go = "SHOW ME", Do = h => h.ShowWork(0),
-                Text = "See the <b>hammer signs</b> on the empty plots? Each is a building that helps the whole harbour: a net loft for bigger catches, a boat shed for faster trips, an ice house for better prices.\n\nThree levels each. They stay with this harbour when you sail on." },
+                Text = "See the <color=#1A6B8C>hammer signs</color> on the empty plots? Each is a building that helps the whole harbour: a net loft for bigger catches, a boat shed for faster trips, an ice house for better prices.\n\nThree levels each. They stay with this harbour when you sail on." },
             new Lesson { Feature = "bait", Short = "A level 10 dock chooses what it fishes with.", Title = "BAIT", Opens = "When a dock reaches level 10", Go = "CHOOSE BAIT", Do = h => h.ShowBaits(h.BestBerth()),
-                Text = "A dock at <b>level 10</b> can choose what it fishes with.\n\n<b>Groundbait</b> lands half as much again but nothing rare; later baits go after the rare fish and the giants. Change it any time from the dock's panel." },
+                Text = "A dock at <color=#1A6B8C>level 10</color> can choose what it fishes with.\n\n<color=#1A6B8C>Groundbait</color> lands half as much again but nothing rare; later baits go after the rare fish and the giants. Change it any time from the dock's panel." },
             new Lesson { Feature = "wear", Short = "Hulls wear as boats sail. A wrench makes one good as new.", Title = "WEAR AND WRENCHES", Opens = "With your third dock, once Marta has shown you round", Go = "SHOW ME", Do = h => h.ShowRepair(0),
-                Text = "Boats <b>wear</b> as they sail. Past half worn a boat lands less, though it never stops. A dock's sign turns red when its boat needs you.\n\nA <b>wrench</b> makes a hull good as new. Here are three. More come with the day's gift and every order. Time away mends hulls too, and the Boat Shed makes them last longer." },
+                Text = "Boats <color=#1A6B8C>wear</color> as they sail. Past half worn a boat lands less, though it never stops. A dock's sign turns red when its boat needs you.\n\nA <color=#1A6B8C>wrench</color> makes a hull good as new. Here are three. More come with the day's gift and every order. Time away mends hulls too, and the Boat Shed makes them last longer." },
             new Lesson { Feature = "orders", Short = "The board by the market: fill an order for cash, gems and a note.", Title = "TOWN ORDERS", Opens = "With your fourth dock", Go = "SEE THE BOARD", Do = h => h.Open(Page.Orders),
-                Text = "The town wants fish. Look at the <b>board by the market</b>: fill an order and it pays cash and gems <b>on top of</b> what the fish sold for, and a <b>note</b> for the chart room.\n\nOrders never run out of time. Bait helps you land the right fish." },
+                Text = "The town wants fish. Look at the <color=#1A6B8C>board by the market</color>: fill an order and it pays cash and gems <color=#1A6B8C>on top of</color> what the fish sold for, and a <color=#1A6B8C>note</color> for the chart room.\n\nOrders never run out of time. Bait helps you land the right fish." },
             new Lesson { Feature = "research", Short = "Spend notes on improvements you keep for good.", Title = "THE CHART ROOM", Opens = "With your first note, from an order or a new species", Go = "OPEN IT", Do = h => h.Open(Page.Research),
-                Text = "You've earned a <b>note</b>. Every filled order and every new species gives one.\n\nSpend them in the chart room on things you keep <b>for good</b>: in every water you sail on to." },
+                Text = "You've earned a <color=#1A6B8C>note</color>. Every filled order and every new species gives one.\n\nSpend them in the chart room on things you keep <color=#1A6B8C>for good</color>: in every water you sail on to." },
             new Lesson { Feature = "voyages", Short = "Send a spare boat away for cash and gems.", Title = "VOYAGES", Opens = "With your fourth dock", Go = "OPEN TODAY", Do = h => h.Open(Page.Today),
-                Text = "You've a boat to spare. Send it away from <b>TODAY</b> for half an hour, two hours or eight.\n\nThe longer the voyage, the more cash and gems it brings home, and it sails whether the game is open or not." },
+                Text = "You've a boat to spare. Send it away from <color=#1A6B8C>TODAY</color> for half an hour, two hours or eight.\n\nThe longer the voyage, the more cash and gems it brings home, and it sails whether the game is open or not." },
             new Lesson { Feature = "harbours", Short = "Sail on to new water: bigger fish, bigger money, renown.", Title = "NEW WATERS", Opens = "With your seventh dock", Go = "SHOW ME", Do = h => h.Open(Page.Harbours),
-                Text = "Tap the <b>harbour's name</b> at the top. Once all eight docks are open, save up to <b>sail on</b> to the next water: six in all, each with sixteen fish of its own and money worth far more.\n\nThe water you leave stays behind, but you gain <b>renown</b> (more income for good) and keep your gems, crew and book." },
+                Text = "Tap the <color=#1A6B8C>harbour's name</color> at the top. Once all eight docks are open, save up to <color=#1A6B8C>sail on</color> to the next water: six in all, each with sixteen fish of its own and money worth far more.\n\nThe water you leave stays behind, but you gain <color=#1A6B8C>renown</color> (more income for good) and keep your gems, crew and book." },
         };
 
         static Lesson LessonFor(string feature) { foreach (var l in Lessons) if (l.Feature == feature) return l; return null; }

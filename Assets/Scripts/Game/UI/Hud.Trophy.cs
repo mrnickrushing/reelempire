@@ -33,8 +33,8 @@ namespace ReelEmpire.Game
             var bar = Ui.ArtImg("Hall", _root, "panel", Color.white, 40); bar.raycastTarget = true;
             _hallBar = bar.rectTransform; _hallBar.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 24), new Vector2(1320, 150));
             int pct = Mathf.RoundToInt((float)((s.TrophyMult - 1) * 100)), n = s.State.trophies.Count;
-            string text = n == 0 ? "<b>The trophy hall</b>\n<size=24><color=#5A6E82>Mount a rare fish or better and it hangs here.</color></size>"
-                : "<b>The trophy hall</b>  ·  " + n + " mounted  ·  +" + pct + "% income everywhere\n<size=24><color=#5A6E82>Tap a fish to put it in the glass case.</color></size>";
+            string text = n == 0 ? "The trophy hall\n<size=24><color=#5A6E82>Mount a rare fish or better and it hangs here.</color></size>"
+                : "The trophy hall  ·  " + n + " mounted  ·  +" + pct + "% income everywhere\n<size=24><color=#5A6E82>Tap a fish to put it in the glass case.</color></size>";
             var l = Ui.Label("L", _hallBar, text, 30, Ui.Ink, TextAnchor.MiddleLeft, false);
             l.rectTransform.Fill(); l.rectTransform.offsetMin = new Vector2(40, 0); l.rectTransform.offsetMax = new Vector2(-560, 0);
             var walls = Ui.Button("Walls", _hallBar, "WALLS", Ui.Blue, () =>

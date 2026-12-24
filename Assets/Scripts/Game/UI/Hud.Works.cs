@@ -71,8 +71,8 @@ namespace ReelEmpire.Game
             var card = Card(940, 600, w.Name.ToUpperInvariant());
             var close = Ui.Button("X", card, "✕", Ui.Coral, CloseCard, 30); ((RectTransform)close.transform).Place(new Vector2(1, 1), new Vector2(0.5f, 0.5f), new Vector2(-20, -24), new Vector2(72, 72));
             var does = Ui.Label("D", card, w.Does + ".", 32, Ui.Ink, TextAnchor.MiddleCenter, false); does.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -92), new Vector2(840, 50));
-            string text = (lv > 0 ? "<b>Level " + lv + ":</b>  " + w.Says(lv) : "<b>Not built yet.</b>")
-                + (done ? "\n\nAs fine as it can be made." : "\n<color=#1E9E4A><b>Level " + (lv + 1) + ":</b>  " + w.Says(lv + 1) + "</color>")
+            string text = (lv > 0 ? "<color=#1A6B8C>Level " + lv + ":</color>  " + w.Says(lv) : "<color=#1A6B8C>Not built yet.</color>")
+                + (done ? "\n\nAs fine as it can be made." : "\n<color=#1E9E4A>Level " + (lv + 1) + ":  " + w.Says(lv + 1) + "</color>")
                 + "\n\n<size=24><color=#5A6E82>Works belong to this harbour: they stay behind when you sail on.</color></size>";
             var t = Ui.Label("T", card, text, 30, Ui.Ink, TextAnchor.UpperCenter, false); t.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -160), new Vector2(840, 260));
             if (!done)
