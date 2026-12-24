@@ -212,7 +212,7 @@ namespace ReelEmpire.Game
                 var row = Ui.ArtImg("Skipper", right, "card", has ? new Color(0.72f, 0.93f, 0.76f) : Ui.Card, 26); row.rectTransform.Band(true, 0, 84);
                 string who = stage == Stage.Berth ? "Skipper" : stage == Stage.Dock ? "Head porter" : "Market manager";
                 var nm = Ui.Label("N", row.transform, who, 30, Ui.Ink, TextAnchor.UpperLeft); nm.rectTransform.Fill(); nm.rectTransform.offsetMin = new Vector2(20, 0); nm.rectTransform.offsetMax = new Vector2(0, -8);
-                var w = Ui.Label("W", row.transform, has ? "On the job: no taps needed" : "Works without tapping", 24, Ui.Dim, TextAnchor.LowerLeft, false); w.rectTransform.Fill(); w.rectTransform.offsetMin = new Vector2(20, 12);
+                var w = Ui.Label("W", row.transform, has ? "On the job: no taps needed" : "No tapping", 24, Ui.Dim, TextAnchor.LowerLeft, false); w.rectTransform.Fill(); w.rectTransform.offsetMin = new Vector2(20, 12);      // short: the hire button covers the row's right half
                 if (!has)
                 {
                     double cost = s.SkipperCost(h, stage, berth);
