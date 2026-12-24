@@ -48,7 +48,7 @@ namespace ReelEmpire.Game
             var rb = Ui.ArtImg("Reel", bar.transform, "well", Gauge, 14); rb.raycastTarget = false; _reelBar = rb.rectTransform;
             _reelBar.Place(new Vector2(0, 1), new Vector2(0, 0.5f), new Vector2(40, 0), new Vector2(900, 30));
             var rf = Ui.ArtImg("Fill", rb.transform, "well", Ui.Gold, 14); rf.raycastTarget = false; _reelFill = rf.rectTransform; _reelFill.anchorMin = Vector2.zero; _reelFill.anchorMax = new Vector2(0, 1); _reelFill.offsetMin = _reelFill.offsetMax = Vector2.zero;
-            var rl = Ui.Label("RL", rb.transform, "REELED IN", 18, Ui.Ink).Readable(); rl.raycastTarget = false; rl.rectTransform.Fill();
+            var rl = Ui.Label("RL", rb.transform, "REELED IN", 24, Ui.Ink); rl.raycastTarget = false; rl.rectTransform.Fill();
             // The button: it only shows what a tap does now (the tap itself lands on the whole screen).
             _angButton = Ui.ArtImg("Do", bar.transform, "button", Ui.Green, 44); _angButton.raycastTarget = false;
             _angButton.rectTransform.Place(new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-150, 0), new Vector2(420, 126));
@@ -59,7 +59,7 @@ namespace ReelEmpire.Game
             var red = Ui.ArtImg("Red", _tensionBack.transform, "well", Ui.Coral, 14); red.raycastTarget = false; red.rectTransform.anchorMin = new Vector2(0, 0.92f); red.rectTransform.anchorMax = Vector2.one; red.rectTransform.offsetMin = red.rectTransform.offsetMax = Vector2.zero;
             var band = Ui.ArtImg("Band", _tensionBack.transform, "well", Ui.Green, 14); band.raycastTarget = false; band.rectTransform.anchorMin = new Vector2(0, Fight.BandLow); band.rectTransform.anchorMax = new Vector2(1, Fight.BandHigh); band.rectTransform.offsetMin = band.rectTransform.offsetMax = Vector2.zero;
             var tm = Ui.Img("TM", _tensionBack.transform, Ui.Ink, true); tm.raycastTarget = false; _tensionMark = tm.rectTransform; _tensionMark.anchorMin = new Vector2(0, 0); _tensionMark.anchorMax = new Vector2(1, 0); _tensionMark.pivot = new Vector2(0.5f, 0.5f); _tensionMark.sizeDelta = new Vector2(20, 10);
-            var tl = Ui.Label("TL", _tensionBack.transform, "LINE", 18, Ui.Dim).Readable(); tl.raycastTarget = false; tl.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 0), new Vector2(0, 2), new Vector2(110, 30));
+            var tl = Ui.Label("TL", _tensionBack.transform, "LINE", 24, Ui.Dim); tl.raycastTarget = false; tl.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 0), new Vector2(0, 2), new Vector2(110, 30));
             var close = Ui.Button("X", _angRoot, "✕", Ui.Coral, CloseAngling, 34);
             ((RectTransform)close.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-30, -30), new Vector2(96, 96));
             BuildAngTag(_angRoot);

@@ -407,13 +407,13 @@ namespace ReelEmpire.Game
                     float x0 = premium ? 760 : 100;
                     var lab = Ui.Label("R", row.transform, (premium ? "<color=#7B61FF>PREMIUM</color>  " : "<color=#5A6E82>FREE</color>  ") + r.Text, 26, Ui.Ink, TextAnchor.MiddleLeft); lab.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(x0, 0), new Vector2(430, 60));
                     lab.resizeTextForBestFit = true; lab.resizeTextMinSize = 18; lab.resizeTextMaxSize = 26;
-                    if (taken) { var d = Ui.Label("D", row.transform, "TAKEN", 22, new Color(0.12f, 0.62f, 0.29f), TextAnchor.MiddleRight).Readable(); d.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(x0 + 640, 0), new Vector2(190, 50)); }
+                    if (taken) { var d = Ui.Label("D", row.transform, "TAKEN", 24, new Color(0.12f, 0.62f, 0.29f), TextAnchor.MiddleRight); d.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(x0 + 640, 0), new Vector2(190, 50)); }
                     else if (can)
                     {
                         var b = Ui.Button("B", row.transform, "TAKE", Ui.Green, () => { var got = S.ClaimSeason(k, premium); if (got != null) { Sfx.Play("claim", 0.8f); Toast(got.Text); GameRoot.Instance.Save(); ShowSeason(); } }, 26);
                         ((RectTransform)b.transform).Place(new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(x0 + 640, 2), new Vector2(150, 62));
                     }
-                    else if (premium && reached && !s.SeasonPremium) { var d = Ui.Label("D", row.transform, "WITH THE PASS", 20, Ui.Dim, TextAnchor.MiddleRight).Readable(); d.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(x0 + 640, 0), new Vector2(200, 50)); }
+                    else if (premium && reached && !s.SeasonPremium) { var d = Ui.Label("D", row.transform, "WITH THE PASS", 24, Ui.Dim, TextAnchor.MiddleRight); d.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(x0 + 640, 0), new Vector2(200, 50)); }
                 }
                 y -= H;
             }
@@ -470,7 +470,7 @@ namespace ReelEmpire.Game
                     done && !claimed ? (Action)(() => { if (S.ClaimDerbyGoal(k)) { Sfx.Play("claim", 0.8f); GameRoot.Instance.Save(); ShowDerby(); } }) : null, claimed ? "DONE" : null, done && !claimed);
             }
             y = Heading(y, "THE TABLE  (1st 100 gems + 5 tokens · top 3: 60 + 5 · top 10: 30 + 3 · top 25: 15 + 1 · everyone: 5 + 1)");
-            var fair = Ui.Label("Fair", _list, "The other skippers are part of the game, not real players." + (Android ? "" : " For real ones, see the Game Center leaderboard in MORE."), 22, Ui.Dim, TextAnchor.MiddleLeft, false).Readable(); fair.rectTransform.Band(true, y, 36, 10); y -= 44;
+            var fair = Ui.Label("Fair", _list, "The other skippers are part of the game, not real players." + (Android ? "" : " For real ones, see the Game Center leaderboard in MORE."), 24, Ui.Dim, TextAnchor.MiddleLeft, false); fair.rectTransform.Band(true, y, 36, 10); y -= 44;
             var table = new List<KeyValuePair<string, long>>();
             for (int i = 0; i < Sim.DerbyRivals; i++) table.Add(new KeyValuePair<string, long>(Sim.RivalNames[i], s.RivalScore(s.DerbyIndex, i, frac)));
             string me = string.IsNullOrEmpty(s.State.playerName) ? "You" : s.State.playerName + " (you)";
@@ -621,10 +621,10 @@ namespace ReelEmpire.Game
                 var sp = shown[i]; var e = s.Entry(sp.Id); bool got = e != null;
                 var tile = Ui.ArtImg("Tile", _list, "card", got ? Color.white : new Color(0.93f, 0.88f, 0.78f), 26);
                 { var tsp = sp; tile.raycastTarget = true; tile.gameObject.AddComponent<Button>().onClick.AddListener(() => ShowSpecies(tsp)); }
-                if (s.State.pinned == sp.Id) { var pin = Ui.ArtImg("Pin", tile.transform, "tag", Ui.Coral, 30); pin.rectTransform.Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(6, 10), new Vector2(110, 40)); var pl = Ui.Label("P", pin.transform, "TARGET", 18, Color.white).Readable(); pl.rectTransform.Fill(); pl.Stroke(1.5f); }
+                if (s.State.pinned == sp.Id) { var pin = Ui.ArtImg("Pin", tile.transform, "tag", Ui.Coral, 30); pin.rectTransform.Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(6, 10), new Vector2(110, 40)); var pl = Ui.Label("P", pin.transform, "TARGET", 24, Color.white); pl.rectTransform.Fill(); pl.Stroke(1.5f); }
                 tile.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(4 + i % cols * (w + 6), top - (i / cols) * (hgt + 6)), new Vector2(w, hgt));
                 var band = Ui.ArtImg("Band", tile.transform, "well", RarityInk[(int)sp.Rarity], 20); band.rectTransform.Band(true, -10, 34, 12);
-                var rl = Ui.Label("R", band.transform, RarityNames[(int)sp.Rarity], 20, Color.white).Readable(); rl.rectTransform.Fill();
+                var rl = Ui.Label("R", band.transform, RarityNames[(int)sp.Rarity], 24, Color.white); rl.rectTransform.Fill();
                 var pic = Ui.Img("Pic", tile.transform, got ? Color.white : new Color(0.086f, 0.196f, 0.31f, 0.35f)); pic.sprite = SpeciesPicture(sp); pic.preserveAspect = true;
                 pic.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -44), new Vector2(124, 124));
                 var n = Ui.Label("N", tile.transform, got ? sp.Name : "???", 26, Ui.Ink); n.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 46), new Vector2(w - 16, 34));
@@ -638,7 +638,7 @@ namespace ReelEmpire.Game
                     line = "";
                 }
                 else if (got && s.Mounted(sp.Id)) line = "Trophy  ·  " + line;
-                var b = Ui.Label("B", tile.transform, line, 20, got ? Ui.Dim : (s.Biting(sp) ? new Color(0.12f, 0.62f, 0.29f) : Ui.Dim), TextAnchor.MiddleCenter, false).Readable(); b.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 16), new Vector2(w - 12, 30));
+                var b = Ui.Label("B", tile.transform, line, 20, got ? Ui.Dim : (s.Biting(sp) ? new Color(0.12f, 0.62f, 0.29f) : Ui.Dim), TextAnchor.MiddleCenter, false); b.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 16), new Vector2(w - 12, 28));
             }
             EndList(-top + ((shown.Count + cols - 1) / cols) * (hgt + 6));
         }

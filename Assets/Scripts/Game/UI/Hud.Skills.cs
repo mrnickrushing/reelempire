@@ -27,7 +27,7 @@ namespace ReelEmpire.Game
                 var img = b.GetComponent<Image>(); img.sprite = Ui.Art("badge"); img.type = Image.Type.Simple; _skillBack[i] = img;
                 var face = Ui.Img("Face", rt, Color.white); face.preserveAspect = true; face.raycastTarget = false; face.rectTransform.Fill(14); face.rectTransform.offsetMin = new Vector2(14, 20); _skillFace[i] = face;
                 var tag = Ui.ArtImg("Tag", rt, "tag", Color.white, 30); tag.raycastTarget = false; tag.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(6, 2), new Vector2(128, 46));
-                _skillText[i] = Ui.Label("T", tag.transform, "", 22, Ui.Ink).Readable(); _skillText[i].rectTransform.Fill(); _skillText[i].rectTransform.offsetMin = new Vector2(0, 4);
+                _skillText[i] = Ui.Label("T", tag.transform, "", 22, Ui.Ink); _skillText[i].rectTransform.Fill(); _skillText[i].rectTransform.offsetMin = new Vector2(0, 4);
                 rt.gameObject.SetActive(false);
             }
         }

@@ -22,7 +22,7 @@ namespace ReelEmpire.Game
             _targetPic = Ui.Img("Pic", _targetCard, Color.white); _targetPic.preserveAspect = true; _targetPic.raycastTarget = false; _targetPic.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(14, -6), new Vector2(84, 84));
             _targetName = Ui.Label("N", _targetCard, "", 26, Ui.Ink, TextAnchor.UpperLeft); _targetName.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(104, -26), new Vector2(290, 32));
             _targetName.resizeTextForBestFit = true; _targetName.resizeTextMinSize = 16; _targetName.resizeTextMaxSize = 26;
-            _targetNext = Ui.Label("X", _targetCard, "", 20, Ui.Dim, TextAnchor.UpperLeft, false).Readable(); _targetNext.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(104, -58), new Vector2(290, 58));
+            _targetNext = Ui.Label("X", _targetCard, "", 20, Ui.Dim, TextAnchor.UpperLeft, false); _targetNext.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(104, -58), new Vector2(290, 58));
             _targetNext.resizeTextForBestFit = true; _targetNext.resizeTextMinSize = 14; _targetNext.resizeTextMaxSize = 20; _targetNext.verticalOverflow = VerticalWrapMode.Truncate;
             _targetDo = Ui.Button("Do", _targetCard, "DO IT", Ui.Green, DoTarget, 24);
             ((RectTransform)_targetDo.transform).Place(new Vector2(1, 0), new Vector2(1, 0), new Vector2(-10, 10), new Vector2(104, 48));
@@ -72,7 +72,7 @@ namespace ReelEmpire.Game
             var pic = Ui.Img("Pic", card, got ? Color.white : new Color(0.086f, 0.196f, 0.31f, 0.4f)); pic.sprite = SpeciesPicture(sp); pic.preserveAspect = true;
             pic.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(60, -110), new Vector2(330, 260));
             var band = Ui.ArtImg("Band", card, "well", RarityInk[(int)sp.Rarity], 20); band.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(90, -380), new Vector2(270, 40));
-            var rl = Ui.Label("R", band.transform, RarityNames[(int)sp.Rarity], 22, Color.white).Readable(); rl.rectTransform.Fill();
+            var rl = Ui.Label("R", band.transform, RarityNames[(int)sp.Rarity], 24, Color.white); rl.rectTransform.Fill();
             string known = got ? "Best " + e.best.ToString(e.best < 10 ? "0.0" : "0") + " kg  ·  landed " + e.count + (e.count == 1 ? " time" : " times") : "Weighs " + sp.MinKg.ToString("0.#") + " to " + sp.MaxKg.ToString("0.#") + " kg";
             var kl = Ui.Label("K", card, known, 24, Ui.Dim, TextAnchor.MiddleCenter, false); kl.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(40, -430), new Vector2(370, 40));
             // The plan, line by line.

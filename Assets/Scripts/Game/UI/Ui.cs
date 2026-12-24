@@ -103,14 +103,6 @@ namespace ReelEmpire.Game
             return t;
         }
 
-        /// <summary>Small print grows to 24 (11 points on a notched iPhone) where its box has the room; never smaller than it was.</summary>
-        public static Text Readable(this Text t)
-        {
-            if (t.fontSize >= 24) return t;
-            t.resizeTextForBestFit = true; t.resizeTextMinSize = t.fontSize; t.resizeTextMaxSize = 24;
-            return t;
-        }
-
         public static Button Button(string name, Transform parent, string label, Color color, Action onClick, int size = 40)
         {
             var img = Img(name, parent, color, true);
