@@ -72,7 +72,7 @@ namespace ReelEmpire.Game
             var pic = Ui.Img("Pic", card, got ? Color.white : new Color(0.086f, 0.196f, 0.31f, 0.4f)); pic.sprite = SpeciesPicture(sp); pic.preserveAspect = true;
             pic.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(60, -110), new Vector2(330, 260));
             var band = Ui.ArtImg("Band", card, "well", RarityInk[(int)sp.Rarity], 20); band.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(90, -380), new Vector2(270, 40));
-            var rl = Ui.Label("R", band.transform, RarityNames[(int)sp.Rarity], 22, Color.white); rl.rectTransform.Fill();
+            var rl = Ui.Label("R", band.transform, RarityNames[(int)sp.Rarity], 24, Color.white); rl.rectTransform.Fill();
             string known = got ? "Best " + e.best.ToString(e.best < 10 ? "0.0" : "0") + " kg  ·  landed " + e.count + (e.count == 1 ? " time" : " times") : "Weighs " + sp.MinKg.ToString("0.#") + " to " + sp.MaxKg.ToString("0.#") + " kg";
             var kl = Ui.Label("K", card, known, 24, Ui.Dim, TextAnchor.MiddleCenter, false); kl.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(40, -430), new Vector2(370, 40));
             // The plan, line by line.

@@ -101,7 +101,7 @@ namespace ReelEmpire.Game
                 tile.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(4 + i * (fw + 7), y), new Vector2(fw, fh));
                 { var tsp = sp; tile.raycastTarget = true; tile.gameObject.AddComponent<Button>().onClick.AddListener(() => ShowSpecies(tsp)); }
                 var band = Ui.ArtImg("Band", tile.transform, "well", RarityInk[(int)sp.Rarity], 20); band.rectTransform.Band(true, -10, 34, 12);
-                var rl = Ui.Label("R", band.transform, RarityNames[(int)sp.Rarity], 20, Color.white); rl.rectTransform.Fill();
+                var rl = Ui.Label("R", band.transform, RarityNames[(int)sp.Rarity], 24, Color.white); rl.rectTransform.Fill();
                 var pic = Ui.Img("Pic", tile.transform, got ? Color.white : new Color(0.086f, 0.196f, 0.31f, 0.35f)); pic.sprite = SpeciesPicture(sp); pic.preserveAspect = true;
                 pic.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -44), new Vector2(140, 124));
                 var n = Ui.Label("N", tile.transform, sp.Name, 26, Ui.Ink); n.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 46), new Vector2(fw - 16, 34));

@@ -165,7 +165,7 @@ namespace ReelEmpire.Game
                 + s.RecordNote(sp);
             var bl = Ui.Label("B", card, body, 32, Ui.Ink, TextAnchor.UpperLeft, false); bl.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(580, -120), new Vector2(560, 400));
             bl.lineSpacing = 1.05f;
-            var brand = Ui.Label("Brand", card, "Reel Empire  ·  " + s.Def.Name, 22, Ui.Dim); brand.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 150), new Vector2(1000, 30));
+            var brand = Ui.Label("Brand", card, "Reel Empire  ·  " + s.Def.Name, 24, Ui.Dim); brand.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 150), new Vector2(1000, 30));
             var row = Ui.Rect("Buttons", card); row.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 30), new Vector2(1100, 100));
             float x = s.CanMount(sp) ? -380 : -250;
             var share = Ui.Button("Share", row, "SHARE", Ui.Blue, () =>
