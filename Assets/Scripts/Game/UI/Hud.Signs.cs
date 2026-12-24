@@ -183,6 +183,7 @@ namespace ReelEmpire.Game
             SetSign(_hallSign, view.HallSign, h.hall.ToString(), s.Affordable(h, Stage.Hall) > 0, ShowSign(Stage.Hall, 0, false));
             SetSign(_marketSign, view.MarketSign, h.market.ToString(), s.Affordable(h, Stage.Market) > 0, ShowSign(Stage.Market, 0, neck == Stage.Market));
             foreach (var b in _berthSigns) StepRight(_dockSign.Rt, b.Rt);      // the dock's sign stands by the quay: seen from this angle it landed on a boat's
+            if (_dockSign.Rt.gameObject.activeSelf) _dockSign.Rt.anchoredPosition = ClearOfHud(_dockSign.Rt, _dockSign.Rt.anchoredPosition);      // the step may have carried it under the fixed parts
             if (CompactSigns) { _dockSign.Back.color = neck == Stage.Dock ? new Color(1f, 0.86f, 0.8f) : Color.white; _marketSign.Back.color = neck == Stage.Market ? new Color(1f, 0.86f, 0.8f) : Color.white; }
             else { _dockSign.Back.color = _hallSign.Back.color = _marketSign.Back.color = Color.white; }
             UpdateNeck(weakBerth);
@@ -217,8 +218,8 @@ namespace ReelEmpire.Game
             }
             bool dockIdle = !h.dockSkipper && h.haulers.Exists(c => !c.busy) && CratesWaiting(h) && s.PileRoom(h) > 0;
             Put(_tapBubbles[n], view.HaulerAt(h.haulers.FindIndex(c => !c.busy) < 0 ? 0 : h.haulers.FindIndex(c => !c.busy)) + Vector3.up * 2.6f, dockIdle);
-            StepBelow(_tapBubbles[n], _dockSign.Rt);      // the porters stand under their own sign: the bubble hid behind it
             if (dockIdle) _tapBubbles[n].anchoredPosition += new Vector2(0, bob);
+            StepBelow(_tapBubbles[n], _dockSign.Rt);      // the porters stand under their own sign: the bubble hid behind it
             n++;
             int idleTruck = h.trucks.FindIndex(c => !c.busy);
             bool marketIdle = !h.marketSkipper && idleTruck >= 0 && (h.raw > 0 || h.done > 0);
