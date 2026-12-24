@@ -80,7 +80,7 @@ namespace ReelEmpire.Game
             string body = Line("WHERE", p.Where + (p.Here ? " (here)" : !p.Open ? " (not open yet)" : ""))
                 + Line("WHEN", p.When + (p.BitingNow ? "  <color=#1E9E4A>biting now</color>" : ""))
                 + Line("BAIT", p.Bait)
-                + "\n<b>Next:</b> " + p.Next;
+                + "\n<color=#1A6B8C>Next:</color> " + p.Next;
             var bl = Ui.Label("Plan", card, body, 30, Ui.Ink, TextAnchor.UpperLeft, false); bl.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(440, -112), new Vector2(620, 330));
             bl.resizeTextForBestFit = true; bl.resizeTextMinSize = 20; bl.resizeTextMaxSize = 30; bl.lineSpacing = 1.1f;
             bool pinned = s.State.pinned == sp.Id;

@@ -19,7 +19,7 @@ namespace ReelEmpire.Game
             bar.rectTransform.anchorMin = Vector2.zero; bar.rectTransform.anchorMax = new Vector2(Mathf.Max(0.06f, 1 - wear), 1); bar.rectTransform.offsetMin = bar.rectTransform.offsetMax = Vector2.zero;
             var pl = Ui.Label("P", back.transform, pct + "%", 28, Color.white); pl.rectTransform.Fill(); pl.rectTransform.offsetMin = new Vector2(0, 4); pl.Stroke(2f);
             int lost = Mathf.RoundToInt((float)(1 - Sim.WearFactor(wear)) * 100);
-            string says = wear > Sim.WornAt ? "Worn: she lands <b>" + lost + "% less</b> until she's mended."
+            string says = wear > Sim.WornAt ? "Worn: she lands <color=#1A6B8C>" + lost + "% less</color> until she's mended."
                 : wear > 0.02f ? "Sound for now. Past half worn a boat starts to land less."
                 : "Good as new.";
             says += s.AutoMends(h)

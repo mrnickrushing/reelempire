@@ -92,7 +92,7 @@ namespace ReelEmpire.Game
             var bar = Ui.ArtImg("Try", _root, "panel", Color.white, 40); bar.raycastTarget = true;
             _tryBar = bar.rectTransform; _tryBar.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 24), new Vector2(1180, 150));
             bool owned = S.OwnsCosmetic(d.Id);
-            var l = Ui.Label("L", _tryBar, "Trying on: <b>" + d.Name + "</b>\n<size=24><color=#5A6E82>Paint only: it never changes earnings.</color></size>", 32, Ui.Ink, TextAnchor.MiddleLeft, false);
+            var l = Ui.Label("L", _tryBar, "Trying on: <color=#1A6B8C>" + d.Name + "</color>\n<size=24><color=#5A6E82>Paint only: it never changes earnings.</color></size>", 32, Ui.Ink, TextAnchor.MiddleLeft, false);
             l.rectTransform.Fill(); l.rectTransform.offsetMin = new Vector2(40, 0); l.rectTransform.offsetMax = new Vector2(-560, 0);
             var buy = Ui.Button("Buy", _tryBar, owned ? "PUT ON" : d.Gems + " GEMS", owned ? Ui.Blue : Ui.Grape, () =>
             {
@@ -159,9 +159,9 @@ namespace ReelEmpire.Game
             var pic = Ui.Img("Pic", card, Color.white); pic.sprite = SpeciesPicture(sp); pic.preserveAspect = true; pic.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(300, 30), new Vector2(460, 300));
             string Kg(float kg) { return kg.ToString(kg < 10 ? "0.00" : "0.0"); }
             float diff = c.Kg - c.Before;
-            string body = "<size=46><b>" + sp.Name + "</b></size>\n"
-                + "<size=60><b>" + Kg(c.Kg) + " kg</b></size>\n"
-                + (c.Before > 0 ? "<color=#5A6E82>Old record " + Kg(c.Before) + " kg</color>   <color=#1E9E4A><b>+" + Kg(diff) + " kg</b></color>" : "<color=#5A6E82>The first one in your book</color>") + "\n\n"
+            string body = "<size=46>" + sp.Name + "</size>\n"
+                + "<size=60>" + Kg(c.Kg) + " kg</size>\n"
+                + (c.Before > 0 ? "<color=#5A6E82>Old record " + Kg(c.Before) + " kg</color>   <color=#1E9E4A>+" + Kg(diff) + " kg</color>" : "<color=#5A6E82>The first one in your book</color>") + "\n\n"
                 + s.RecordNote(sp);
             var bl = Ui.Label("B", card, body, 32, Ui.Ink, TextAnchor.UpperLeft, false); bl.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(580, -120), new Vector2(560, 400));
             bl.lineSpacing = 1.05f;

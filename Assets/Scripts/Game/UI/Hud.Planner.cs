@@ -69,7 +69,7 @@ namespace ReelEmpire.Game
                 + (got ? Line("BEST", e.best.ToString(e.best < 10 ? "0.0" : "0") + " kg of up to " + sp.MaxKg.ToString("0") + " kg") + "     " : "") + Line("BAIT", p.Bait);
             var fl = Ui.Label("F", panel.transform, facts, 24, Ui.Ink, TextAnchor.UpperLeft, false); fl.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(276, -84), new Vector2(760, 70));
             fl.resizeTextForBestFit = true; fl.resizeTextMinSize = 16; fl.resizeTextMaxSize = 24; fl.lineSpacing = 1.15f;
-            var nx = Ui.Label("X", panel.transform, "<b>Now:</b> " + p.Next, 23, new Color(0.1f, 0.42f, 0.55f), TextAnchor.UpperLeft, false); nx.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(276, -160), new Vector2(760, 64));
+            var nx = Ui.Label("X", panel.transform, "Now: " + p.Next, 23, new Color(0.1f, 0.42f, 0.55f), TextAnchor.UpperLeft, false); nx.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(276, -160), new Vector2(760, 64));
             nx.resizeTextForBestFit = true; nx.resizeTextMinSize = 16; nx.resizeTextMaxSize = 23; nx.verticalOverflow = VerticalWrapMode.Truncate;
 
             // The ways to go after it, most direct first (at most three buttons in the column).

@@ -437,8 +437,8 @@ namespace ReelEmpire.Game
             bool play = PlayCloud.Supported;
             Ui.Label("T", box, play ? "CONTINUE FROM YOUR SAVED GAME?" : "CONTINUE FROM YOUR OTHER DEVICE?", 48, Ui.Ink).rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -44), new Vector2(860, 80));
             int theirs = meta != null ? meta.Stars : new Sim(cloud).Stars;
-            Ui.Label("B", box, (play ? "Your Google Play Games account has a saved game: <b>" : "iCloud has a newer save from another device: <b>") + theirs + (theirs == 1 ? " star" : " stars") + "</b>, saved " + Format.Time(Math.Max(0, SaveSystem.Now - cloud.savedAt)) + " ago.\n\n"
-                + "This device has <b>" + S.Stars + (S.Stars == 1 ? " star" : " stars") + "</b>.\n\nThe one you don't pick is replaced.", 34, Ui.Ink, TextAnchor.UpperCenter, false)
+            Ui.Label("B", box, (play ? "Your Google Play Games account has a saved game: <color=#1A6B8C>" : "iCloud has a newer save from another device: <color=#1A6B8C>") + theirs + (theirs == 1 ? " star" : " stars") + "</color>, saved " + Format.Time(Math.Max(0, SaveSystem.Now - cloud.savedAt)) + " ago.\n\n"
+                + "This device has <color=#1A6B8C>" + S.Stars + (S.Stars == 1 ? " star" : " stars") + "</color>.\n\nThe one you don't pick is replaced.", 34, Ui.Ink, TextAnchor.UpperCenter, false)
                 .rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -140), new Vector2(820, 330));
             Telemetry.Log("Cloud.offered", ("Cloud.stars", theirs.ToString()), ("Cloud.localStars", S.Stars.ToString()));
             var yes = Ui.Button("Yes", box, play ? "USE SAVED GAME" : "USE ICLOUD", Ui.Blue, () => { Telemetry.Log("Cloud.choice", ("Cloud.kept", "cloud")); Destroy(_cloud.gameObject); _cloud = null; GameRoot.Instance.ResolveCloud(true); }, 42);

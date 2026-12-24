@@ -71,9 +71,9 @@ namespace ReelEmpire.Game
             var c = s.Contract; bool contract = c != null && s.ContractOn;
             bool on = (errand || contract) && !ScreenOpen;
             if (_task.gameObject.activeSelf != on) _task.gameObject.SetActive(on);
-            // The seasonal button sits where the strip ends: while the strip is up it steps across beside FISH.
+            // The seasonal button sits where the strip ends: while the strip or the target card is up it steps across beside FISH.
             RectTransform xmas;
-            if (_nav.TryGetValue("christmas", out xmas) && xmas != null) { RectTransform fish; bool rod = _nav.TryGetValue("angling", out fish) && fish != null && fish.gameObject.activeSelf; xmas.anchoredPosition = !on ? new Vector2(84, 336) : new Vector2(rod ? 214 : 84, 192); }
+            if (_nav.TryGetValue("christmas", out xmas) && xmas != null) { RectTransform fish; bool rod = _nav.TryGetValue("angling", out fish) && fish != null && fish.gameObject.activeSelf; xmas.anchoredPosition = !on && !(_targetCard != null && _targetCard.gameObject.activeSelf) ? new Vector2(84, 370) : new Vector2(rod ? 214 : 84, 210); }      // NavButton lifts every button 34 for its label: left out here, XMAS sat on top of FISH
             if (!on) return;
             float t = Time.unscaledTime;
             bool button = errand || s.ContractDone;
@@ -82,7 +82,7 @@ namespace ReelEmpire.Game
             {
                 var fish = s.ErrandFish; string name = fish != null ? fish.Name : "fish";
                 _taskTagText.text = "ERRAND"; _taskTag.color = Ui.Coral; _taskTime.text = "";
-                _taskText.text = s.ErrandStage == 1 ? "Marta wants a <b>" + name + "</b>, caught by hand." : "Deliver the " + name + " to Marta.";
+                _taskText.text = s.ErrandStage == 1 ? "Marta wants a <color=#1A6B8C>" + name + "</color>, caught by hand." : "Deliver the " + name + " to Marta.";
                 _taskBar.rectTransform.anchorMax = new Vector2(s.ErrandStage == 1 ? 0 : 1, 1); _taskBar.color = Ui.Coral;
                 _taskButtonText.text = s.ErrandStage == 1 ? "FISH" : "DELIVER"; _taskButton.gameObject.SetActive(true);
                 _taskButton.transform.localScale = Vector3.one * (1 + 0.05f * Mathf.Sin(t * 5));
@@ -94,7 +94,7 @@ namespace ReelEmpire.Game
             _taskTag.rectTransform.localScale = Vector3.one * (shoal ? 1 + 0.06f * Mathf.Sin(t * 9) : 1);
             double comes = s.ShoalComesIn;
             _taskTime.text = done ? "" : shoal ? "" : comes > 0 ? "shoal in " + Clock(comes) : Clock(s.ContractLeft);
-            _taskText.text = shoal ? "Set off a crew skill <b>now</b>: the shoal is in!" : s.ContractText(c);
+            _taskText.text = shoal ? "Set off a crew skill <color=#1A6B8C>now</color>: the shoal is in!" : s.ContractText(c);
             _taskBar.color = done ? Ui.Green : Ui.Blue;
             _taskBar.rectTransform.anchorMax = new Vector2((float)Math.Min(1, c.have / Math.Max(1, c.need)), 1);
             _taskButton.gameObject.SetActive(done);
@@ -111,7 +111,7 @@ namespace ReelEmpire.Game
             var fish = s.StartErrand();
             var card = Card(1060, 640, "A CUSTOMER!");
             var p = Portrait(card, 200); p.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(56, -86), p.rectTransform.sizeDelta);
-            var t = Ui.Label("T", card, "That sale got noticed! My chowder stand wants a fresh <b>" + fish.Name + "</b>, and the boats won't do: it has to be <b>caught by hand</b>.\n\nHere's my old rod. Cast for the gold water, strike when the float dips, then do what the button says.", 29, Ui.Ink, TextAnchor.UpperLeft, false);
+            var t = Ui.Label("T", card, "That sale got noticed! My chowder stand wants a fresh <color=#1A6B8C>" + fish.Name + "</color>, and the boats won't do: it has to be <color=#1A6B8C>caught by hand</color>.\n\nHere's my old rod. Cast for the gold water, strike when the float dips, then do what the button says.", 29, Ui.Ink, TextAnchor.UpperLeft, false);
             t.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(290, -88), new Vector2(720, 250));
             t.resizeTextForBestFit = true; t.resizeTextMinSize = 20; t.resizeTextMaxSize = 29;
             OrderTicket(card, fish, false, new Vector2(0, -98));
@@ -148,7 +148,7 @@ namespace ReelEmpire.Game
             var card = Card(1060, 640, "ORDER FILLED!");
             var p = Portrait(card, 180); p.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(56, -90), p.rectTransform.sizeDelta);
             int caught = s.CaughtIn(s.H.id), all = Book.In(s.H.id).Count;
-            var t = Ui.Label("T", card, "That's the one! " + (e != null ? e.best.ToString(e.best < 10 ? "0.0" : "0") + " kg, " : "") + "and it's in your <b>Species Book</b> now: " + caught + " of " + all + " at " + s.Def.Name + ".\n\nThe rod's yours. Tap <b>FISH</b> whenever you like: fish caught by hand are bigger and rarer.", 29, Ui.Ink, TextAnchor.UpperLeft, false);
+            var t = Ui.Label("T", card, "That's the one! " + (e != null ? e.best.ToString(e.best < 10 ? "0.0" : "0") + " kg, " : "") + "and it's in your <color=#1A6B8C>Species Book</color> now: " + caught + " of " + all + " at " + s.Def.Name + ".\n\nThe rod's yours. Tap <color=#1A6B8C>FISH</color> whenever you like: fish caught by hand are bigger and rarer.", 29, Ui.Ink, TextAnchor.UpperLeft, false);
             t.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(270, -90), new Vector2(740, 230));
             t.resizeTextForBestFit = true; t.resizeTextMinSize = 20; t.resizeTextMaxSize = 29;
             OrderTicket(card, fish, true, new Vector2(0, -98));
