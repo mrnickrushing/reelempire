@@ -41,8 +41,8 @@ namespace ReelEmpire.Game
             if (sp != null)
             {
                 bool done = s.FishOfDayDone;
-                _fishDayText.text = done ? "<color=#2E9B4F>✓</color>  " + sp.Name + " landed today" : "Fish of the day: " + sp.Name + "  <color=#D9631E>+" + Sim.FishOfDayGems + " gems</color>";
-                if (done && !_fishDayWas) { Sfx.Play("claim", 0.9f); Haptics.Success(); Toast("Fish of the day! " + sp.Name + "  +" + Sim.FishOfDayGems + " gems"); Telemetry.Log("FishDay.landed"); }
+                _fishDayText.text = done ? "<color=#2E9B4F>✓</color>  Fish of the day landed" : "Fish of the day: " + sp.Name + "  <color=#D9631E>+" + Sim.FishOfDayGems + " gems</color>";
+                if (done && !_fishDayWas) { Sfx.Play("claim", 0.9f); Haptics.Success(); Toast("Fish of the day!  +" + Sim.FishOfDayGems + " gems"); Telemetry.Log("FishDay.landed"); }
                 _fishDayWas = done;
             }
             if (!s.Unlocked("book")) return;

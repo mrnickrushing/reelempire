@@ -14,25 +14,15 @@ namespace ReelEmpire.Core
         // ---- Fish of the day
         public const int FishOfDayGems = 3, FishOfDayPoints = 15;
 
-        /// <summary>The kind this water celebrates today: common to rare, and one that bites whatever the weather
-        /// (never a storm or rain fish: the day might bring neither). Null before the book opens.</summary>
+        /// <summary>The kind this water celebrates today: common to rare, and one that bites all day long whatever the
+        /// weather (never a storm, rain or seasonal fish: the day might bring neither, and a season can turn in the
+        /// middle of a player's day). Null before the book opens.</summary>
         public SpeciesDef FishOfTheDay { get { return Unlocked("book") ? FishOfDay(H, Today) : null; } }
 
         SpeciesDef FishOfDay(HarbourState h, long day)
         {
-            var pool = Book.In(h.id).FindAll(s => (int)s.Rarity <= (int)Rarity.Rare && SureToBite(s.When));
+            var pool = Book.In(h.id).FindAll(s => (int)s.Rarity <= (int)Rarity.Rare && (s.When == Bite.Any || s.When == Bite.Day || s.When == Bite.Night));
             return pool.Count == 0 ? null : pool[(int)(Hash(day * 31 + State.harbours.IndexOf(h)) % (uint)pool.Count)];
-        }
-
-        bool SureToBite(Bite b)
-        {
-            switch (b)
-            {
-                case Bite.Any: case Bite.Day: case Bite.Night: return true;
-                case Bite.Spring: return Season == 0; case Bite.Summer: return Season == 1;
-                case Bite.Autumn: return Season == 2; case Bite.Winter: return Season == 3;
-            }
-            return false;
         }
 
         public bool FishOfDayDone { get { return State.fishDay >= Today; } }

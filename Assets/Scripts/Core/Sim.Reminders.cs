@@ -27,7 +27,8 @@ namespace ReelEmpire.Core
             if (ChestIn > 600)
                 all.Add(new Reminder { In = ChestIn, Title = "A crew chest is waiting", Body = "Your free chest is ready. Who's signing on?" });
             double storm = StormIn;
-            if (storm > 600 && StormFishMissing)
+            double stormAt = ((RealNow() + UtcOffset + storm) % 86400 + 86400) % 86400;      // not one the quiet hours would hold until it had blown over
+            if (storm > 600 && StormFishMissing && stormAt >= 8 * 3600 && stormAt < 22 * 3600)
                 all.Add(new Reminder { In = storm, Title = "A storm is breaking at " + Def.Name, Body = "The storm fish bite only now, for three hours. One is still missing from your book." });
             all.Add(new Reminder { In = 24 * 3600, Title = "A new day at " + Def.Name, Body = "The market has a new favourite today, and the boats are waiting." });
 

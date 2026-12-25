@@ -15,7 +15,7 @@ namespace ReelEmpire.Tests
             var sp = s.FishOfTheDay;
             Assert.NotNull(sp);
             Assert.That((int)sp.Rarity, Is.LessThanOrEqualTo((int)Rarity.Rare));
-            Assert.That(sp.When, Is.Not.EqualTo(Bite.Storm).And.Not.EqualTo(Bite.Rain));
+            Assert.That(sp.When, Is.EqualTo(Bite.Any).Or.EqualTo(Bite.Day).Or.EqualTo(Bite.Night), "one that bites all day, whatever the weather");
             Assert.AreSame(sp, s.FishOfTheDay, "the same all day");
             s.State.species.Add(new SpeciesEntry { id = sp.Id, count = 1, best = 9999 });      // already in the book: no first-catch gems
             int gems = s.State.gems;
@@ -53,6 +53,23 @@ namespace ReelEmpire.Tests
             t += wait + 1;
             Assert.AreEqual(Weather.Storm, s.Weather);
             Assert.AreEqual(0, s.StormIn);
+        }
+
+        [Test]
+        public void AStormInTheQuietHoursSendsNoReminder()
+        {
+            var s = TestGame.New(); s.State.trips = 1;
+            double t = 1_700_000_000; s.RealNow = () => t;
+            int told = 0, quiet = 0;
+            for (int i = 0; i < 2000; i++, t += 1800)
+            {
+                double storm = s.StormIn; if (storm <= 600 || !s.StormFishMissing) continue;
+                double at = (t + storm) % 86400; bool night = at < 8 * 3600 || at >= 22 * 3600;
+                bool reminded = s.ReminderPlan().Exists(r => r.Title.StartsWith("A storm"));
+                if (night) { quiet++; Assert.IsFalse(reminded, "a storm at night would be over by the morning's reminder"); }
+                else if (reminded) told++;
+            }
+            Assert.That(quiet, Is.GreaterThan(0)); Assert.That(told, Is.GreaterThan(0));
         }
 
         [Test]
