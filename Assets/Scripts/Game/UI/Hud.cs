@@ -97,6 +97,7 @@ namespace ReelEmpire.Game
             var cond = Ui.ArtImg("Cond", _root, "tag", Color.white, 30);
             cond.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -88), new Vector2(430, 58));
             _conditions = Ui.Label("Cond", cond.transform, "", 26, Ui.Ink, TextAnchor.MiddleCenter, false); _conditions.rectTransform.Fill(); _conditions.rectTransform.offsetMin = new Vector2(0, 4);
+            BuildDaily();
             var ribbon = Ui.Ribbon("Ribbon", _root, Ui.Coral);
             ribbon.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -8), new Vector2(580, 104));
             ribbon.raycastTarget = true; ribbon.gameObject.AddComponent<Button>().onClick.AddListener(() => { if (S.Unlocked("harbours")) Open(Page.Harbours); else Toast("Open seven docks here and this is where you sail on to new water"); });
@@ -166,7 +167,8 @@ namespace ReelEmpire.Game
             ((Image)_rate.transform.parent.GetComponent<Image>()).color = idle > 0 ? Ui.Green : Ui.Gold;
             _gems.text = s.State.gems.ToString("N0");
             _harbourName.text = s.Def.Name.ToUpperInvariant() + (h.renovations > 0 ? "  x" + Format.Money(Math.Pow(2, h.renovations)) : "");      // renovations: older saves only
-            _conditions.text = (s.IsNight ? "Night" : "Day") + "  •  " + WeatherName(s.Weather) + "  •  " + Sim.SeasonNames[s.Season];
+            _conditions.text = ConditionsText(s);
+            UpdateDaily(s);
 
             bool watch = s.AdOffered(AdReward.Boost) && Ads.Ready;
             _boostText.text = s.Boosted ? Format.Time(s.BoostLeft) : watch ? "WATCH AD" : "TIDE BOOST";

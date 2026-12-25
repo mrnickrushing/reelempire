@@ -26,6 +26,9 @@ namespace ReelEmpire.Core
                 all.Add(new Reminder { In = DerbyLeft - 3 * 3600, Title = "The derby ends in 3 hours", Body = "There's still time to climb the table." });
             if (ChestIn > 600)
                 all.Add(new Reminder { In = ChestIn, Title = "A crew chest is waiting", Body = "Your free chest is ready. Who's signing on?" });
+            double storm = StormIn;
+            if (storm > 600 && StormFishMissing)
+                all.Add(new Reminder { In = storm, Title = "A storm is breaking at " + Def.Name, Body = "The storm fish bite only now, for three hours. One is still missing from your book." });
             all.Add(new Reminder { In = 24 * 3600, Title = "A new day at " + Def.Name, Body = "The market has a new favourite today, and the boats are waiting." });
 
             // Two at most, never two within ten minutes, and none in the night: one due between 22:00 and 08:00 waits
