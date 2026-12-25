@@ -63,11 +63,11 @@ namespace ReelEmpire.Game
         }
 
         /// <summary>A stat row in the middle column: its name, the figure now and (in green) after the purchase.</summary>
-        void Row(RectTransform col, float y, string name, string now, string next, float height = 68)
+        void Row(RectTransform col, float y, string name, string now, string next, float height = 68, int size = 30)
         {
             var back = Ui.ArtImg("Row", col, "card", Ui.Card, 26); back.rectTransform.Band(true, y, height);
             var n = Ui.Label("N", back.transform, name, 26, Ui.Dim, TextAnchor.MiddleLeft, false); n.rectTransform.Fill(); n.rectTransform.offsetMin = new Vector2(20, 0);
-            var v = Ui.Label("V", back.transform, now + (next != null && next != now ? "  <color=#1E9E4A>▸ " + next + "</color>" : ""), 30, Ui.Ink, TextAnchor.MiddleRight); v.rectTransform.Fill(); v.rectTransform.offsetMax = new Vector2(-20, 0);
+            var v = Ui.Label("V", back.transform, now + (next != null && next != now ? "  <color=#1E9E4A>▸ " + next + "</color>" : ""), size, Ui.Ink, TextAnchor.MiddleRight); v.rectTransform.Fill(); v.rectTransform.offsetMax = new Vector2(-20, 0);
         }
 
         void RefreshSheet()
@@ -162,7 +162,7 @@ namespace ReelEmpire.Game
                 st.text = s.LimitNote(stage); st.fontSize = 21; st.resizeTextForBestFit = true; st.resizeTextMinSize = 15; st.resizeTextMaxSize = 21; st.verticalOverflow = VerticalWrapMode.Truncate; st.rectTransform.sizeDelta = new Vector2(400, 64); st.verticalOverflow = VerticalWrapMode.Truncate; st.rectTransform.sizeDelta = new Vector2(400, 64);
                 Row(mid, y, "Sells", Format.Money(s.MarketRate(h)) + "/s", after(() => Format.Money(s.MarketRate(h)) + "/s"), R); y -= Step;
                 Row(mid, y, "Trucks", h.trucks.Count.ToString(), after(() => Content.CrewAt(h.market).ToString()), R); y -= Step;
-                Row(mid, y, "Today's favourite", Content.Goods[s.GoodsOfTheDay].Name + " +50%", null, R);
+                Row(mid, y, "+50%", Content.Goods[s.GoodsOfTheDay].Name + " today", Content.Goods[s.GoodsOfTomorrow].Name + " next", R, 24);      // tomorrow's too: a reason to choose the hall's line tonight
             }
             else
             {

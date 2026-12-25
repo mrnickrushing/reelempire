@@ -98,6 +98,13 @@ platform code, tools and conventions are the same.
   Classic, Variety, Hand-Line, Big Ones; rivals and goals scale by `ScaleOf`; the "other skippers are part of the game"
   line stays). From the second water on a harbour specialises (`SetFocus`: collecting, processing, voyages, transport; a change
   waits a day; `FocusFx`). Telemetry: Preset.saved/used, Crew.recruited, Focus.chosen, Customer.closer.
+- Things to look forward to (`Core/Sim.Daily.cs`, `UI/Hud.Daily.cs`, 2026-12-25): the fish of the day (`FishOfTheDay`:
+  one common-to-rare kind per water per local day that bites whatever the weather; the first landed by boat or hand
+  pays `FishOfDayGems` 3 + 15 season points, `State.fishDay`; the tag under the conditions, tap = pin it), tomorrow's
+  favourite on the market's sheet (`GoodsOfTomorrow`), a storm seen coming (`StormIn`: the conditions tag counts the
+  last ten minutes down, a toast a minute before and as it breaks, a reminder while a storm fish is missing) and the
+  hand rod (`Rods`, `State.rod`, `BuyRod`: five tiers for gems; `Fight.Low/High` widen, the line bears longer, heavier
+  hand catches; the button top-left of the fishing screen). Telemetry: FishDay.landed, Rod.bought. Tests: `DailyTests.cs`.
 - Christmas (`Core/Sim.Christmas.cs`, `UI/Hud.Christmas.cs`, `World/ChristmasWorld.cs`), 1-26 December by the
   player's own date (`LocalDate`; `InSeason`). `ChristmasSeason` drives the look for everyone: snow on whatever faces
   the sky (`_SnowCover` in `VertexLit.shader`, set by `GameRoot`), a snowy `Theme` (`Theme.Christmas`; the Arctic is left

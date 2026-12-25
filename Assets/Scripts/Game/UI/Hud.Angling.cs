@@ -16,7 +16,7 @@ namespace ReelEmpire.Game
         Cast _cast;
         RectTransform _angRoot, _tensionMark, _reelFill, _reelBar;
         Text _angHead, _angHint, _angButtonText;
-        Image _angButton, _tensionBack;
+        Image _angButton, _tensionBack, _tensionBand;
         PressArea _press;
         Fight _fight; SpeciesDef _hooked; bool _warned; FightCue _cue;
         float _aimT, _waitLeft, _biteLeft, _quality, _hapticAt;
@@ -57,12 +57,13 @@ namespace ReelEmpire.Game
             _tensionBack = Ui.ArtImg("Tension", bar.transform, "well", Gauge, 14); _tensionBack.raycastTarget = false;
             _tensionBack.rectTransform.Place(new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-50, 0), new Vector2(56, 136));
             var red = Ui.ArtImg("Red", _tensionBack.transform, "well", Ui.Coral, 14); red.raycastTarget = false; red.rectTransform.anchorMin = new Vector2(0, 0.92f); red.rectTransform.anchorMax = Vector2.one; red.rectTransform.offsetMin = red.rectTransform.offsetMax = Vector2.zero;
-            var band = Ui.ArtImg("Band", _tensionBack.transform, "well", Ui.Green, 14); band.raycastTarget = false; band.rectTransform.anchorMin = new Vector2(0, Fight.BandLow); band.rectTransform.anchorMax = new Vector2(1, Fight.BandHigh); band.rectTransform.offsetMin = band.rectTransform.offsetMax = Vector2.zero;
+            var band = Ui.ArtImg("Band", _tensionBack.transform, "well", Ui.Green, 14); band.raycastTarget = false; band.rectTransform.anchorMin = new Vector2(0, Fight.BandLow); band.rectTransform.anchorMax = new Vector2(1, Fight.BandHigh); band.rectTransform.offsetMin = band.rectTransform.offsetMax = Vector2.zero; _tensionBand = band;
             var tm = Ui.Img("TM", _tensionBack.transform, Ui.Ink, true); tm.raycastTarget = false; _tensionMark = tm.rectTransform; _tensionMark.anchorMin = new Vector2(0, 0); _tensionMark.anchorMax = new Vector2(1, 0); _tensionMark.pivot = new Vector2(0.5f, 0.5f); _tensionMark.sizeDelta = new Vector2(20, 10);
             var tl = Ui.Label("TL", _tensionBack.transform, "LINE", 24, Color.white); tl.Stroke(2.5f); tl.raycastTarget = false;      // it stands over the water, not the card: dim ink vanished there
             tl.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 0), new Vector2(0, 4), new Vector2(110, 30));
             var close = Ui.Button("X", _angRoot, "✕", Ui.Coral, CloseAngling, 34);
             ((RectTransform)close.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-30, -30), new Vector2(96, 96));
+            BuildRodButton();
             BuildAngTag(_angRoot);
             TryClear(true);
             Telemetry.Log("Angling.opened", ("Angling.handCaught", S.State.handCaught.ToString()));
@@ -116,7 +117,8 @@ namespace ReelEmpire.Game
                     float quick = Mathf.Clamp01(_biteLeft / 0.9f);
                     _hooked = S.HandBite(Mathf.Clamp01(_quality + quick * 0.15f));
                     var style = Sim.StyleOf(_hooked);
-                    _fight = new Fight(_hooked.Rarity, S.FightSeed(), style); _warned = false;
+                    _fight = new Fight(_hooked.Rarity, S.FightSeed(), style, S.Rod); _warned = false;
+                    _tensionBand.rectTransform.anchorMin = new Vector2(0, _fight.Low); _tensionBand.rectTransform.anchorMax = new Vector2(1, _fight.High);      // the band this rod gives
                     _cast = Cast.Fight;
                     Sfx.Play("confirm", 0.8f); Haptics.Success();
                     view?.Hooked(_hooked);

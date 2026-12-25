@@ -102,6 +102,8 @@ namespace ReelEmpire.Core
         public string pinned = "";      // the species the player is hunting (Sim.Plan)
         public int pinnedCount;         // how many of it were in the book when it was pinned
         public long skillsUsed, worksBuilt, handCaught;
+        public long fishDay = -1;       // the last day the fish of the day was landed
+        public int rod;                 // the hand rod's tier (Sim.Rods)
         public int notes; public List<string> research = new List<string>();
         public List<Order> orders = new List<Order>(); public double orderAt; public long ordersDone;
         public long firstDay = -1;      // the day the game was first played

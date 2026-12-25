@@ -18,6 +18,11 @@ namespace ReelEmpire.Core
     public sealed class Fight
     {
         public const float BandLow = 0.38f, BandHigh = 0.78f;
+        /// <summary>The band with a better rod: wider at both ends, and the line bears a little longer at full stretch.</summary>
+        public static float LowOf(int rod) { return BandLow - 0.012f * rod; }
+        public static float HighOf(int rod) { return BandHigh + 0.02f * rod; }
+        public readonly float Low, High;
+        readonly float _bears;
         public float Tension = 0.45f, Progress = 0.3f;
         public bool Running;            // the fish is making a run
         public bool Warning;            // a run is coming: the fish tenses (the HUD shows and sounds it)
@@ -33,15 +38,16 @@ namespace ReelEmpire.Core
         uint _seed;
         const float WarnFor = 0.45f;
 
-        public Fight(Rarity rarity, uint seed, FightStyle style = FightStyle.Runner)
+        public Fight(Rarity rarity, uint seed, FightStyle style = FightStyle.Runner, int rod = 0)
         {
+            Low = LowOf(rod); High = HighOf(rod); _bears = 0.45f + 0.06f * rod;
             _strength = (int)rarity / 4f; _seed = seed == 0 ? 1u : seed; Style = style;
             _runIn = NextRunIn() + 0.6f;
         }
 
         float Rnd() { _seed ^= _seed << 13; _seed ^= _seed >> 17; _seed ^= _seed << 5; return (_seed >> 8) / 16777216f; }
 
-        public bool InBand { get { return Tension >= BandLow && Tension <= BandHigh; } }
+        public bool InBand { get { return Tension >= Low && Tension <= High; } }
 
         /// <summary>Seconds until the next run: rare for a runner, constant for a darter.</summary>
         float NextRunIn()
@@ -92,14 +98,14 @@ namespace ReelEmpire.Core
             // In the band the fish comes in; out of it, it takes line back. A stayer comes in slowly.
             float gain = (0.23f - _strength * 0.08f) * (Style == FightStyle.Stayer ? 0.65f : 1);
             if (InBand) Progress += gain * (holding ? 1 : 0.35f) * dt;
-            else if (Tension < BandLow) Progress -= (0.12f + _strength * 0.1f) * (Style == FightStyle.Stayer ? 0.7f : 1) * dt;
-            if (Tension >= 0.98f) { _over += dt; if (_over > 0.45f) State = FightState.Snapped; } else _over = Math.Max(0, _over - dt * 2);
+            else if (Tension < Low) Progress -= (0.12f + _strength * 0.1f) * (Style == FightStyle.Stayer ? 0.7f : 1) * dt;
+            if (Tension >= 0.98f) { _over += dt; if (_over > _bears) State = FightState.Snapped; } else _over = Math.Max(0, _over - dt * 2);
             if (Progress >= 1) { Progress = 1; State = FightState.Landed; }
             else if (Progress <= 0) { Progress = 0; State = FightState.Escaped; }
             // The cue for the next moment: a run or a near-full line says let go; a slack one says reel.
             if (Running || Tension >= CueTop) _cueHold = false;
             else if (Tension <= CueBottom) _cueHold = true;
-            Cue = !_cueHold ? FightCue.Release : Tension < BandLow ? FightCue.Reel : FightCue.Steady;
+            Cue = !_cueHold ? FightCue.Release : Tension < Low ? FightCue.Reel : FightCue.Steady;
         }
     }
 
@@ -172,12 +178,12 @@ namespace ReelEmpire.Core
         public HandCatch LandByHand(SpeciesDef sp)
         {
             var h = H; var e = Entry(sp.Id);
-            float kg = sp.MinKg + (sp.MaxKg - sp.MinKg) * (float)Math.Pow(Roll(), 1.1);       // heavier than the boats bring
+            float kg = sp.MinKg + (sp.MaxKg - sp.MinKg) * (float)Math.Pow(Roll(), RodWeightPower(Rod));       // heavier than the boats bring, and heavier still with a better rod
             float before = e != null ? e.best : 0; int gems = State.gems;
             if (Charter != null && Charter.species == sp.Id && (CharterAim)Charter.aim != CharterAim.Missing)
                 kg = sp.MinKg + (sp.MaxKg - sp.MinKg) * (float)Math.Pow(Roll(), 0.6);      // the skipper knows where the big ones lie
             bool first = Record(sp, kg);
-            DerbyCatch(sp, true); OrderCatch(h, sp, true); ContractCatch(h, -1, sp);
+            DerbyCatch(sp, true); OrderCatch(h, sp, true); ContractCatch(h, -1, sp); FishOfDayCatch(h, sp);
             CharterLanded(sp, first, !first && kg > before);
             if (State.errand == 1 && sp.Id == State.errandSpecies) State.errand = 2;
             if (first) AddSeasonPoints(20);

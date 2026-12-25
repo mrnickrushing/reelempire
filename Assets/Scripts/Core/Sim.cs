@@ -202,6 +202,7 @@ namespace ReelEmpire.Core
             DerbyCatch(sp, false);
             OrderCatch(h, sp);
             ContractCatch(h, berth, sp);
+            FishOfDayCatch(h, sp);
             if (first) AddSeasonPoints(20);
             Caught?.Invoke(berth, sp, kg, units, first);
         }
