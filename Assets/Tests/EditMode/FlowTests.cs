@@ -198,7 +198,7 @@ namespace ReelEmpire.Tests
         {
             double t = 1_700_000_000; var s = AtTheRiver(() => t);
             s.Tick(1); int full = s.State.orders.Count; Assert.GreaterOrEqual(full, 2);
-            s.State.ordersDone = 5; s.State.orders.Clear(); s.State.orderAt = t + Sim.OrderGap;
+            s.State.ordersDone = 5; s.State.orders.Clear(); s.State.orderAt = t + s.OrderGap;
             t += 12 * 3600; s.Tick(1);
             Assert.AreEqual(full, s.State.orders.Count);
         }

@@ -106,7 +106,7 @@ namespace ReelEmpire.Core
         void GrantSeasonPass(long season)
         {
             RollSeason();
-            if (season != SeasonIndex && season == State.lastSeasonIndex && LastSeasonTier > 0) State.lastSeasonPremium = true;
+            if (season != SeasonIndex && season == State.lastSeasonIndex && LastSeasonTier > 0) { if (State.lastSeasonPremium) State.gems += SecondPassGems; else State.lastSeasonPremium = true; }
             else if (State.seasonPremiumIndex == SeasonIndex) State.gems += SecondPassGems;      // approved twice: never paid for nothing
             else State.seasonPremiumIndex = SeasonIndex;
         }
@@ -183,7 +183,7 @@ namespace ReelEmpire.Core
                 StoreReceipt? mine = null; bool mineSure = false;
                 foreach (var r in list)
                 {
-                    if (r.Product != x.product || string.IsNullOrEmpty(r.Transaction) || State.transactions.Contains(r.Transaction) || Math.Abs(r.At - x.at) > PendingFor) continue;
+                    if (r.Product != x.product || string.IsNullOrEmpty(r.Transaction) || State.transactions.Contains(r.Transaction) || Math.Abs(r.At - x.at) > 86400) continue;
                     if (State.pending.Exists(m => m.product == x.product && !(m.listed && m.known.Contains(r.Transaction)) && Math.Abs(r.At - m.since) < Math.Abs(r.At - x.at))) continue;
                     // One that was already listed when a waiting purchase began can't be that one's: it goes first.
                     bool sure = State.pending.Exists(m => m.product == x.product && m.listed && m.known.Contains(r.Transaction));
@@ -226,7 +226,7 @@ namespace ReelEmpire.Core
                     var p = Product(x.product);
                     if (p == null || State.paid.Exists(y => y.product == x.product && (!string.IsNullOrEmpty(x.transaction) && y.transaction == x.transaction || Math.Abs(y.at - x.at) < 1))) continue;
                     if (!string.IsNullOrEmpty(x.transaction) && State.transactions.Contains(x.transaction)) continue;      // delivered here as well, before payments were noted
-                    if (p.Once && State.owned.Contains(p.Id)) { State.paid.Add(x); continue; }
+                    if (p.Once && State.owned.Contains(p.Id)) { if (State.packsUnpaid.Remove(p.Id)) State.gems += p.Gems; State.paid.Add(x); continue; }
                     State.gems += p.Gems;
                     if (p.Once) State.owned.Add(p.Id);
                     if (p.Season) { RollSeason(); if (x.season == SeasonIndex) GrantSeasonPass(x.season); }

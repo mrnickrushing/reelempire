@@ -22,7 +22,7 @@ namespace ReelEmpire.Game
         const string ErasePref = "cloud.erase";      // Delete account asked for the cloud copy to go (real time), until it has
         const string KnownPref = "cloud.known", WhosePref = "cloud.whose";
         const float Every = 60f;
-        static float _next;
+        static float _next, _since = -1;      // when iCloud was first there to ask
 
 #if UNITY_IOS && !UNITY_EDITOR
         [DllImport("__Internal")] static extern bool CWCloudAvailable();
@@ -149,7 +149,8 @@ namespace ReelEmpire.Game
                 if (EraseDue) DropCopy();      // the deletion still owed goes out with this write: the old harbours never stay
                 var meta = Meta();
                 // A new game on an iPhone: iCloud may need a moment to bring the old harbour. Nothing is written before it had time to.
-                if (Fresh && LandsAtOnce && meta == null && Time.realtimeSinceStartup < 120) { CWCloudSync(); return; }
+                if (_since < 0) _since = Time.realtimeSinceStartup;
+                if (Fresh && LandsAtOnce && meta == null && (Time.realtimeSinceStartup - _since < 120 || !string.IsNullOrEmpty(CWCloudGet(SaveKey)))) { CWCloudSync(); return; }
                 if (Step(meta) == CloudStep.Offer) { NewerElsewhere?.Invoke(meta); return; }
                 var mine = new CloudMeta { SavedAt = s.savedAt, Stars = stars, Device = Me };
                 CWCloudSet(SaveKey, Pack(JsonUtility.ToJson(s)));

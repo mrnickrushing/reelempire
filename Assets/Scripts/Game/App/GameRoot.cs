@@ -44,9 +44,9 @@ namespace ReelEmpire.Game
                 var meta = CloudSave.Meta();
                 var step = state == null ? CloudRules.Decide(false, meta, CloudSave.Me, CloudSave.Seen) : CloudSave.Step(meta);
                 if (step == CloudStep.Adopt) { cloud.Repair(); state = cloud; CloudSave.Seen = cloud.savedAt; CloudSave.Know(meta); _adoptedCloud = true; }
-                else if (step == CloudStep.Offer) { PendingCloud = cloud; PendingMeta = meta; }
+                else if (step == CloudStep.Offer) { PendingCloud = cloud; PendingMeta = meta; _offerWhose = PlayCloud.PlayerId; }
             }
-            CloudSave.NewerElsewhere += meta => { if (PendingCloud != null) return; var c = CloudSave.Fetch(); if (c == null) return; PendingCloud = c; PendingMeta = meta; if (Hud.Instance != null) Hud.Instance.OfferCloud(); };
+            CloudSave.NewerElsewhere += meta => { if (PendingCloud != null) return; var c = CloudSave.Fetch(); if (c == null) return; PendingCloud = c; PendingMeta = meta; _offerWhose = PlayCloud.PlayerId; if (Hud.Instance != null) Hud.Instance.OfferCloud(); };
             bool fresh = state == null;
             // Android reads its cloud copy (Google Play Games) after launch: a new game begun before it has been seen
             // must not overwrite it (CloudSave.Fresh; the player is asked when it turns up).
@@ -155,6 +155,7 @@ namespace ReelEmpire.Game
         /// <summary>A newer save from another device, waiting for the player's choice (null: none).</summary>
         public GameState PendingCloud { get; private set; }
         public CloudMeta PendingMeta { get; private set; }
+        string _offerWhose = "";
 
         /// <summary>The player's answer to "continue from your other device?".</summary>
         public void ResolveCloud(bool useCloud)
@@ -162,6 +163,7 @@ namespace ReelEmpire.Game
             var cloud = PendingCloud; var meta = PendingMeta;
             PendingCloud = null; PendingMeta = null;
             if (cloud == null) return;
+            if (PlayCloud.Supported && _offerWhose != PlayCloud.PlayerId) { CloudSave.Recheck(); return; }      // someone else has signed in to Play Games since: their own copy is looked at
             CloudSave.Seen = meta != null ? meta.SavedAt : cloud.savedAt;
             CloudSave.Know(meta);
             cloud.Repair();

@@ -497,6 +497,17 @@ namespace ReelEmpire.Game
                     }
                 }
             }
+            // With the panel open it points at the button the step is about.
+            if (g != null && !s.GoalDone && SheetOpen && _sheetStage == Stage.Berth && s.State.goalIndex >= 3 && s.State.goalIndex <= 5 && _upgrade != null && !ModalOpen && !ScreenOpen)
+            {
+                Transform aim = _upgrade.transform;
+                if (g.Id == "skipper") foreach (var b in _sheet.GetComponentsInChildren<Button>()) if (b.name == "Hire") aim = b.transform;
+                var canvas = (RectTransform)transform; var rt = (RectTransform)aim;
+                Vector2 c = (Vector2)canvas.InverseTransformPoint(rt.TransformPoint(rt.rect.center)) + canvas.rect.size * canvas.pivot;
+                _pointer.anchoredPosition = c + new Vector2(60, -8 - Mathf.Abs(Mathf.Sin(Time.unscaledTime * 4)) * 14); _pointer.SetAsLastSibling();
+                if (!_pointer.gameObject.activeSelf) _pointer.gameObject.SetActive(true);
+                _pointing = false; return;
+            }
             _pointing = point;
             if (_pointer.gameObject.activeSelf != point) _pointer.gameObject.SetActive(point);
         }

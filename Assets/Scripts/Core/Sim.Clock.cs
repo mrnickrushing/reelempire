@@ -36,6 +36,7 @@ namespace ReelEmpire.Core
             st.giftDay = Math.Min(st.giftDay, today - 1); st.taskDay = Math.Min(st.taskDay, today - 1); st.adDay = Math.Min(st.adDay, today - 1); st.warpDay = Math.Min(st.warpDay, today - 1);
             st.fishDay = Math.Min(st.fishDay, today - 1); st.doubleDay = Math.Min(st.doubleDay, today - 1); st.xmasSeenDay = Math.Min(st.xmasSeenDay, today - 1);
             st.firstDay = Math.Min(st.firstDay, today);
+            if (st.derbyIndex > DerbyIndex) { st.derbyScore = 0; st.derbyGoals = 0; st.derbyKinds.Clear(); }      // fished under another weekend's rules
             st.derbyPrizeFor = Math.Min(st.derbyPrizeFor, DerbyIndex - 1); st.derbyIndex = Math.Min(st.derbyIndex, DerbyIndex); st.derbyLastIndex = Math.Min(st.derbyLastIndex, DerbyIndex - 1);
             if (st.seasonIndex > season)
             {

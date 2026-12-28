@@ -44,6 +44,7 @@ namespace ReelEmpire.Game
             }
             // The bigger signs were there first: a work's tag that lands on one drops below it.
             if (on) foreach (var sg in _workSigns) { StepBelow(sg.Rt, _orderSign.Rt); StepBelow(sg.Rt, _nextSign != null ? _nextSign.Rt : null); StepBelow(sg.Rt, _marketSign.Rt); StepBelow(sg.Rt, _hallSign.Rt); StepBelow(sg.Rt, _dockSign.Rt); }
+            if (on) foreach (var sg in _workSigns) foreach (var b in _berthSigns) StepRight(sg.Rt, b.Rt);      // one lay over the first dock's sign in every water
             if (on) foreach (var sg in _workSigns) if (sg.Rt.gameObject.activeSelf) sg.Rt.anchoredPosition = ClearOfHud(sg.Rt, sg.Rt.anchoredPosition);      // the step may have carried it onto MORE
             bool chart = s.Unlocked("research") && s.State.tutorialStep != 1;
             Put(_chartSign.Rt, Layout.ChartRoom + Vector3.up * 10.5f, chart, true);
