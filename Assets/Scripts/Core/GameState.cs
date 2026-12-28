@@ -47,6 +47,7 @@ namespace ReelEmpire.Core
         public List<int> works = new List<int>();      // the level of each of Sim.Works
         public string focus = "";       // what a renovated harbour specialises in (Sim.Focuses)
         public double focusAt;          // real time the focus was last chosen
+        public bool spread;             // entered since the last docks were priced toward sailing on (BerthUnlockCost)
     }
 
     [Serializable]
@@ -124,6 +125,9 @@ namespace ReelEmpire.Core
         public List<string> owned = new List<string>();
         public List<string> transactions = new List<string>();
         public List<PendingPurchase> pending = new List<PendingPurchase>();
+        public List<PaidItem> paid = new List<PaidItem>();         // every payment delivered here (Sim.CarryPurchases)
+        public double clockBackAt;      // since when the clock has been behind the save's day stamps (Sim.RepairClock)
+        public int settledGems;         // paid by themselves since the player was last told (Sim.TakeSettled)
         public List<string> packsUnpaid = new List<string>();
         public int errand; public string errandSpecies = "";        // Marta's first errand (Sim.Active): 0 not yet, 1 sent, 2 landed, 3 delivered
         public Contract contract = new Contract(); public double contractAt; public int lastContract; public long contractsDone, contractsMissed;
@@ -158,6 +162,8 @@ namespace ReelEmpire.Core
             if (transactions == null) transactions = new List<string>();
             if (pending == null) pending = new List<PendingPurchase>();
             if (packsUnpaid == null) packsUnpaid = new List<string>();
+            if (paid == null) paid = new List<PaidItem>();
+            paid.RemoveAll(p => p == null || string.IsNullOrEmpty(p.product));
             foreach (var p in pending) { if (p != null && string.IsNullOrEmpty(p.id)) p.id = "old-" + p.since.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "-" + p.product; }
             pending.RemoveAll(p => p == null);
             if (playerName == null) playerName = "";

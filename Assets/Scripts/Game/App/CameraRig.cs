@@ -19,9 +19,10 @@ namespace ReelEmpire.Game
         /// <summary>The player has moved the view: the opening's gentle steering lets go of it.</summary>
         public bool Touched { get; private set; }
         /// <summary>Glides toward a place without a cut (the first steps, close to what they are about; null: the usual view).</summary>
-        public void Steer(Vector3? at, float closer = 0.62f)
+        /// <param name="insist">In the very first steps, whatever the finger did: a stray swipe left the porter off the screen.</param>
+        public void Steer(Vector3? at, float closer = 0.62f, bool insist = false)
         {
-            if (Touched) return;
+            if (Touched && !insist) return;
             float k = 1 - Mathf.Exp(-2.2f * Time.unscaledDeltaTime);
             var to = at ?? _home; float d = at.HasValue ? Mathf.Max(MinDistance, _openDistance * closer) : _openDistance;
             Focus = Vector3.Lerp(Focus, new Vector3(to.x, 0, to.z), k); Distance = Mathf.Lerp(Distance, d, k);

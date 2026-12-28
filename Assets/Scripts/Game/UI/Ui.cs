@@ -144,6 +144,15 @@ namespace ReelEmpire.Game
         /// <summary>A painted piece from Resources/UI/Fx (Tools/art/ui_art.py), nine-sliced when a border is given; null when missing.</summary>
         static readonly Dictionary<string, Sprite> _ic = new Dictionary<string, Sprite>();
         /// <summary>A white menu glyph from Resources/UI/Ic (null when there is none by that name).</summary>
+        /// <summary>A picture of the thing itself (UI/Pics, drawn from the game's own free models by Tools/blender/icon_render.py).</summary>
+        public static Sprite Pic(string name)
+        {
+            Sprite s;
+            if (!_pics.TryGetValue(name, out s)) { var tex = Resources.Load<Texture2D>("UI/Pics/" + name); _pics[name] = s = tex != null ? Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100) : null; }
+            return s != null ? s : Art("star");
+        }
+        static readonly Dictionary<string, Sprite> _pics = new Dictionary<string, Sprite>();
+
         public static Sprite Ic(string name)
         {
             Sprite s;

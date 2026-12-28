@@ -53,6 +53,9 @@ namespace ReelEmpire.EditorTools
             a.defaultSampleSettings = st;
         }
 
+        /// <summary>Raised when these rules change, so every clone imports again.</summary>
+        public override uint GetVersion() { return 2; }
+
         void OnPreprocessModel()
         {
             if (!assetPath.StartsWith("Assets/Resources/Models/")) return;

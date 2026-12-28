@@ -148,6 +148,13 @@ namespace ReelEmpire.Game
             return p;
         }
 
+        static void StepAbove(RectTransform me, RectTransform other)
+        {
+            if (!me.gameObject.activeSelf || !other.gameObject.activeSelf) return;
+            Vector2 a = me.anchoredPosition, b = other.anchoredPosition; float h = me.rect.height + 4;
+            if (Mathf.Abs(a.x - b.x) < me.rect.width + 4 && a.y < b.y + h && a.y > b.y - h) me.anchoredPosition = new Vector2(a.x, b.y + h);
+        }
+
         static void StepRight(RectTransform me, RectTransform other)
         {
             if (!me.gameObject.activeSelf || !other.gameObject.activeSelf) return;
@@ -183,6 +190,8 @@ namespace ReelEmpire.Game
             SetSign(_dockSign, view.DockSign, h.dock.ToString(), s.Affordable(h, Stage.Dock) > 0, From(5) && ShowSign(Stage.Dock, 0, neck == Stage.Dock));
             SetSign(_hallSign, view.HallSign, h.hall.ToString(), s.Affordable(h, Stage.Hall) > 0, From(5) && ShowSign(Stage.Hall, 0, false));
             SetSign(_marketSign, view.MarketSign, h.market.ToString(), s.Affordable(h, Stage.Market) > 0, From(5) && ShowSign(Stage.Market, 0, neck == Stage.Market));
+            // The lowest docks' signs are pushed up from the row of circles, all to the same line: each makes room for the one below.
+            for (int i = _berthSigns.Count - 2; i >= 0; i--) StepAbove(_berthSigns[i].Rt, _berthSigns[i + 1].Rt);
             foreach (var b in _berthSigns) StepRight(_dockSign.Rt, b.Rt);      // the dock's sign stands by the quay: seen from this angle it landed on a boat's
             if (_dockSign.Rt.gameObject.activeSelf) _dockSign.Rt.anchoredPosition = ClearOfHud(_dockSign.Rt, _dockSign.Rt.anchoredPosition);      // the step may have carried it under the fixed parts
             if (CompactSigns) { _dockSign.Back.color = neck == Stage.Dock ? new Color(1f, 0.86f, 0.8f) : Color.white; _marketSign.Back.color = neck == Stage.Market ? new Color(1f, 0.86f, 0.8f) : Color.white; }
@@ -312,7 +321,8 @@ namespace ReelEmpire.Game
             if (first)
             {
                 string news = "New species: " + sp.Name + "  +" + Content.RarityGems[(int)sp.Rarity] + " gems";
-                if (ScreenOpen) _toastHeld = news; else Toast(news);      // not across a page someone is reading
+                if (!From(12)) { }      // the word over the boat will do while the harbour is being learnt
+                else if (ScreenOpen) _toastHeld = news; else Toast(news);      // not across a page someone is reading
                 Sfx.Play("star", 0.6f);
             }
             if (sp.Rarity >= Rarity.Rare || first) Pop(view.BoatAt(berth) + Vector3.up * 2, sp.Name + "  " + kg.ToString(kg < 10 ? "0.0" : "0") + " kg", RarityColor(sp.Rarity), 34, 2f, SpeciesPicture(sp));
@@ -440,7 +450,7 @@ namespace ReelEmpire.Game
             string reward = (g.CashSeconds > 0 || g.Floor > 0 ? "+" + Format.Money(S.GoalCash(g)) : "") + (g.Gems > 0 ? "  +" + g.Gems + " gems" : "");
             if (!S.ClaimGoal()) return;
             Sfx.Play("claim", 0.8f); Haptics.Medium();
-            Toast("Done!  " + reward.Trim());
+            if (S.State.goalIndex > 12) Toast("Done!  " + reward.Trim());      // in Marta's steps the coins and her next words are enough
             CoinBurst(8, new Vector2(230, ((RectTransform)transform).rect.height - 260));
             GameRoot.Instance.Save();
         }

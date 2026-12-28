@@ -248,10 +248,11 @@ namespace ReelEmpire.Core
         /// <summary>A derby goal's points in this weekend's format. A Variety Derby's are set by the kinds the player can
         /// land here (each counts once): the last goal at four fifths of every kind, so it can be reached from any
         /// water, the last one included, where there is no next water to add kinds from.</summary>
-        public long DerbyGoal(int i)
+        public long DerbyGoal(int i) { return DerbyGoalOf(DerbyIndex, i); }
+        long DerbyGoalOf(long derby, int i)
         {
-            double goal = DerbyGoals[i] * ScaleOf(DerbyIndex);
-            if (FormatOf(DerbyIndex) == DerbyFormat.Variety)
+            double goal = DerbyGoals[i] * ScaleOf(derby);
+            if (FormatOf(derby) == DerbyFormat.Variety)
                 goal = Math.Min(goal, DerbyGoals[i] / (double)DerbyGoals[DerbyGoals.Length - 1] * VarietyGoalShare * VarietyReach);
             return Math.Max(10, (long)Math.Round(goal / 10) * 10);
         }

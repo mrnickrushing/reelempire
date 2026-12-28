@@ -193,6 +193,8 @@ namespace ReelEmpire.Core
         public bool Unlocked(string feature)
         {
             int berths = MostBerths; bool veteran = State.renovations > 0 || State.harbours.Count > 1;
+            // The second day has something new to it: fourteen systems used to open in the first quarter of an hour.
+            bool later = State.firstDay >= 0 && Today > State.firstDay || berths >= 6;
             bool coached = State.goalIndex >= 12;       // Marta's twelve steps come first: nothing new is thrown in while she is teaching
             switch (feature)
             {
@@ -207,11 +209,11 @@ namespace ReelEmpire.Core
                 case "season": return berths >= 6 || veteran;
                 case "harbours": return berths >= 7 || veteran;
                 case "bait": return BestBerthLevel >= 10 && coached || veteran;
-                case "works": return berths >= 3 && coached || veteran;
+                case "works": return berths >= 3 && coached && later || veteran || H.works.Exists(l => l > 0);
                 case "angling": return berths >= 2 && coached || veteran || State.errand >= 2;      // Marta's errand hands over the rod early
-                case "contracts": return berths >= 4 && coached || veteran;
-                case "wear": return berths >= 3 && coached || veteran;
-                case "research": return State.notes > 0 && coached || State.research.Count > 0 || veteran;
+                case "contracts": return berths >= 4 && coached && later || veteran || State.contract != null && State.contract.need > 0;
+                case "wear": return berths >= 3 && coached && later || veteran;
+                case "research": return State.notes >= 3 && coached && later || State.research.Count > 0 || veteran;
                 case "orders": return berths >= 4 || State.ordersDone > 0 || State.orders.Count > 0 || veteran;
                 case "warps": return veteran;      // not in Features: no news card, the shop says when they open
             }

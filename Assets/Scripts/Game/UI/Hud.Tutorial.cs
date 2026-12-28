@@ -71,12 +71,12 @@ namespace ReelEmpire.Game
             Show(_condTag, From(5));
             Show(_chain.gameObject, From(5));
             Show(_shopNav.gameObject, From(6));
-            if (!From(12) && CameraRig.Instance != null && !AnglingOpen && !TrophyHall.Open && _tryBar == null && HarbourView.Instance != null)
+            if (S.State.goalIndex < 12 && S.State.harbours.Count == 1 && CameraRig.Instance != null && !AnglingOpen && !TrophyHall.Open && _tryBar == null && HarbourView.Instance != null)
             {
                 // Close to what the step is about; by the jetty while it is being built up; then the whole harbour.
                 if (From(6)) CameraRig.Instance.Steer(null);
                 else if (From(3)) CameraRig.Instance.Steer(Beside(HarbourView.Instance.BerthSign(0)) + new Vector3(2, 0, -9), 0.78f);
-                else { if (_pointing) _steer = Beside(_pointAt); if (_steer.HasValue) CameraRig.Instance.Steer(_steer); }
+                else { if (_pointing) _steer = Beside(_pointAt); if (_steer.HasValue) CameraRig.Instance.Steer(_steer, 0.62f, true); }
             }
         }
         Vector3? _steer;
@@ -122,7 +122,7 @@ namespace ReelEmpire.Game
             }
             if (on && g != null)
             {
-                string line = S.GoalDone ? "Nicely done! <color=#1A6B8C>Tap CLAIM</color> on the goal card for your reward." : Coach[g.Id];
+                string line = S.GoalDone ? "Nicely done!" : Coach[g.Id];
                 string key = g.Id + (S.GoalDone ? "!" : "");
                 if (_coachFor != key)
                 {

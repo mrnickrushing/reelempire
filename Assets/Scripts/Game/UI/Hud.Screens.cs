@@ -29,7 +29,8 @@ namespace ReelEmpire.Game
             NavButton(new Vector2(1, 0), new Vector2(-84, 16), "MORE", Ui.Ic("gear"), Ui.Ink, () => Open(Page.Settings), false);
             _screenRoot = Ui.Rect("Screen", _root); _screenRoot.Fill();
             // What is already open in this save is not news.
-            foreach (var f in Sim.Features) if (S.Unlocked(f) && !S.State.seenFeatures.Contains(f)) S.State.seenFeatures.Add(f);
+            // (Only for a save from before Marta gave lessons: a card still waiting its turn when the game closed was lost.)
+            if (S.State.seenFeatures.Count == 0 && S.State.goalIndex >= 12) foreach (var f in Sim.Features) if (S.Unlocked(f)) S.State.seenFeatures.Add(f);
         }
 
         RectTransform NavButton(Vector2 anchor, Vector2 pos, string label, Sprite icon, Color tint, Action tap, bool dot)
@@ -84,7 +85,7 @@ namespace ReelEmpire.Game
             // Christmas: a card once a day while the season is on, when nothing else is on screen.
             if (s.ChristmasWelcomeDue && !ModalOpen && _toast == null && !SheetOpen && !AnglingOpen) { ChristmasWelcome(); return; }
             // Never over a cast or a fight (a card there takes the finger off the line), nor over another card.
-            if (s.StarterOfferDue && !SheetOpen && !AnglingOpen && !ModalOpen) OfferStarter();
+            if (s.StarterOfferDue && Time.realtimeSinceStartup > 300 && !SheetOpen && !AnglingOpen && !ModalOpen) OfferStarter();
         }
 
         const float LessonGap = 75f; float _lessonAt = -999f;
@@ -96,6 +97,7 @@ namespace ReelEmpire.Game
             CloseSheet();
             if (s == Page.Shop && _screen != Page.Shop) Telemetry.Log("Shop.opened");
             _screen = s; _listY = 0;
+            if (_toast != null) { if (_toastAge < 1.6f) _toastHeld = _toastText; Destroy(_toast.gameObject); _toast = null; }      // not across the page
             if (s == Page.Book && _bookHarbour == null) _bookHarbour = H.id;
             Sfx.Play("open", 0.5f);
             RefreshScreen();
@@ -157,17 +159,17 @@ namespace ReelEmpire.Game
         /// <summary>A row: a picture, a name and what it is, and a button (or a word where the button would be).</summary>
         float Entry(float y, Sprite icon, Color iconTint, string name, string blurb, string button, Color colour, Action tap, string status = null, bool lit = false)
         {
-            const float H = 122;
+            const float H = 142;
             var row = Ui.ArtImg("Row", _list, "card", lit ? new Color(0.72f, 0.93f, 0.76f) : Ui.Card, 26); row.rectTransform.Band(true, y, H - 10);
-            if (icon != null) { var ic = Ui.Img("I", row.transform, iconTint); ic.sprite = icon; ic.preserveAspect = true; ic.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(20, 0), new Vector2(84, 84)); }
-            var n = Ui.Label("N", row.transform, name, 34, Ui.Ink, TextAnchor.UpperLeft); n.rectTransform.Fill(); n.rectTransform.offsetMin = new Vector2(124, 0); float right = button != null ? -330 : status != null ? -200 : -24; n.rectTransform.offsetMax = new Vector2(right, -12);
-            var b = Ui.Label("B", row.transform, blurb, 25, Ui.Dim, TextAnchor.LowerLeft, false); b.rectTransform.Fill(); b.rectTransform.offsetMin = new Vector2(124, 12); b.rectTransform.offsetMax = new Vector2(right, -50);
-            b.resizeTextForBestFit = true; b.resizeTextMinSize = 17; b.resizeTextMaxSize = 25; b.verticalOverflow = VerticalWrapMode.Truncate;
+            if (icon != null) { var ic = Ui.Img("I", row.transform, iconTint); ic.sprite = icon; ic.preserveAspect = true; ic.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(18, 2), new Vector2(112, 112)); }
+            var n = Ui.Label("N", row.transform, name, 38, Ui.Ink, TextAnchor.UpperLeft); n.rectTransform.Fill(); n.rectTransform.offsetMin = new Vector2(146, 0); n.resizeTextForBestFit = true; n.resizeTextMinSize = 28; n.resizeTextMaxSize = 38; float right = button != null ? -330 : status != null ? -200 : -24; n.rectTransform.offsetMax = new Vector2(right, -12);
+            var b = Ui.Label("B", row.transform, blurb, 29, Ui.Dim, TextAnchor.LowerLeft, false); b.rectTransform.Fill(); b.rectTransform.offsetMin = new Vector2(146, 14); b.rectTransform.offsetMax = new Vector2(right, -56);
+            b.resizeTextForBestFit = true; b.resizeTextMinSize = 21; b.resizeTextMaxSize = 29; b.verticalOverflow = VerticalWrapMode.Truncate;
             if (button != null)
             {
-                var at = tap == null ? Ui.Img("B", row.transform, Ui.Faint, true).rectTransform : (RectTransform)Ui.Button("B", row.transform, button, colour, tap, 32).transform;
-                at.Place(new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-14, 2), new Vector2(300, 88));
-                if (tap == null) Ui.Label("L", at, button, 32, Ui.Dim).rectTransform.Fill(6);      // nothing to press yet: a quiet tag, not a grey button that looks broken
+                var at = tap == null ? Ui.Img("B", row.transform, Ui.Faint, true).rectTransform : (RectTransform)Ui.Button("B", row.transform, button, colour, tap, 36).transform;
+                at.Place(new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-14, 2), new Vector2(300, 100));
+                if (tap == null) Ui.Label("L", at, button, 34, Ui.Dim).rectTransform.Fill(6);      // nothing to press yet: a quiet tag, not a grey button that looks broken
             }
             else if (status != null) { var st = Ui.Label("S", row.transform, status, 30, new Color(0.12f, 0.62f, 0.29f), TextAnchor.MiddleRight); st.rectTransform.Fill(); st.rectTransform.offsetMax = new Vector2(-30, 0); }
             return y - H;
@@ -177,15 +179,15 @@ namespace ReelEmpire.Game
         void SecondButton(string text, Color colour, Action tap)
         {
             var row = _list.GetChild(_list.childCount - 1);
-            var b = row.Find("B"); if (b != null && b.GetComponent<Text>() != null) ((RectTransform)b).offsetMax = new Vector2(-520, -50);
+            var b = row.Find("B"); if (b != null && b.GetComponent<Text>() != null) ((RectTransform)b).offsetMax = new Vector2(-520, -56);
             var n = row.Find("N"); if (n != null) ((RectTransform)n).offsetMax = new Vector2(-520, -12);
             var btn = Ui.Button("B2", row, text, colour, tap, 30);
-            ((RectTransform)btn.transform).Place(new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-330, 2), new Vector2(180, 88));
+            ((RectTransform)btn.transform).Place(new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-330, 2), new Vector2(180, 100));
         }
 
         float Heading(float y, string text)
         {
-            var l = Ui.Label("H", _list, text, 30, Ui.Dim, TextAnchor.LowerLeft); l.rectTransform.Band(true, y, 50, 8);
+            var l = Ui.Label("H", _list, text, 33, Ui.Dim, TextAnchor.LowerLeft); l.rectTransform.Band(true, y, 50, 8);
             return y - 58;
         }
 
@@ -224,32 +226,32 @@ namespace ReelEmpire.Game
             var ct = s.Contract;
             if (s.Unlocked("contracts") && !(ct != null && s.ContractDone))
             {
-                if (ct == null) y = Entry(y, Ui.Ic("box"), Ui.Dim, "Harbour contract", "The next contract comes in " + Format.Time(s.ContractIn) + ". One at a time: a few minutes, one smart move, a reward that lasts.", null, Ui.Off, null, "SOON");
-                else if (s.ContractOn) y = Entry(y, Ui.Ic("box"), Ui.Ink, "Contract: " + s.ContractText(ct) + "  (" + Format.Money(ct.have) + " / " + Format.Money(ct.need) + ")", s.ContractHint(ct) + "  " + Format.Time(s.ContractLeft) + " left. Pays: " + s.ContractRewardText(ct).Substring(0, 1).ToLowerInvariant() + s.ContractRewardText(ct).Substring(1) + ".", null, Ui.Off, null, "UNDER WAY");
-                else y = Entry(y, Ui.Ic("box"), Ui.Ink, ct.who + ": " + s.ContractText(ct), s.ContractHint(ct) + " Four minutes from when you start. Pays: " + s.ContractRewardText(ct).Substring(0, 1).ToLowerInvariant() + s.ContractRewardText(ct).Substring(1) + ".",
+                if (ct == null) y = Entry(y, Ui.Pic("contract"), new Color(1, 1, 1, 0.6f), "Harbour contract", "The next contract comes in " + Format.Time(s.ContractIn) + ". One at a time: a few minutes, one smart move, a reward that lasts.", null, Ui.Off, null, "SOON");
+                else if (s.ContractOn) y = Entry(y, Ui.Pic("contract"), Color.white, "Contract: " + s.ContractText(ct) + "  (" + Format.Money(ct.have) + " / " + Format.Money(ct.need) + ")", s.ContractHint(ct) + "  " + Format.Time(s.ContractLeft) + " left. Pays: " + s.ContractRewardText(ct).Substring(0, 1).ToLowerInvariant() + s.ContractRewardText(ct).Substring(1) + ".", null, Ui.Off, null, "UNDER WAY");
+                else y = Entry(y, Ui.Pic("contract"), Color.white, ct.who + ": " + s.ContractText(ct), s.ContractHint(ct) + " Four minutes from when you start. Pays: " + s.ContractRewardText(ct).Substring(0, 1).ToLowerInvariant() + s.ContractRewardText(ct).Substring(1) + ".",
                     "START", Ui.Green, () => { if (S.AcceptContract()) { Sfx.Play("dispatch", 0.8f); Haptics.Medium(); Telemetry.Log("Contract.started", ("Contract.kind", ((ContractKind)S.State.lastContract).ToString())); GameRoot.Instance.Save(); CloseScreen(); } }, null, true);
             }
             if (s.CharterWaters().Count > 0 || s.CharterTickets > 0)
-                y = Entry(y, Ui.Ic("compass"), Ui.Ink, "Charters back to old waters", (s.Charter != null ? "On one now: " + Format.Time(s.CharterLeft) + " left. " : "") + s.CharterTickets + " ticket" + (s.CharterTickets == 1 ? "" : "s") + ". Go back for a missing fish, a record or a trophy.",
+                y = Entry(y, Ui.Pic("charter"), Color.white, "Charters back to old waters", (s.Charter != null ? "On one now: " + Format.Time(s.CharterLeft) + " left. " : "") + s.CharterTickets + " ticket" + (s.CharterTickets == 1 ? "" : "s") + ". Go back for a missing fish, a record or a trophy.",
                     "OPEN", Ui.Blue, () => Open(Page.Charters), null, s.Charter != null);
             // The gift.
             int gi = s.GiftIndex; var gift = Sim.Gifts[gi];
-            if (!s.GiftReady) y = Entry(y, Ui.Art("star"), Color.white, "Day " + (gi + 1) + " gift: " + gift.Name, s.GiftReady ? "A gift for every day you play: day 7 is 60 gems. Miss a day and nothing is lost." : "Taken. The next one is ready in " + Format.Time(s.GiftIn) + ".",
+            if (!s.GiftReady) y = Entry(y, Ui.Pic("gift"), Color.white, "Day " + (gi + 1) + " gift: " + gift.Name, s.GiftReady ? "A gift for every day you play: day 7 is 60 gems. Miss a day and nothing is lost." : "Taken. The next one is ready in " + Format.Time(s.GiftIn) + ".",
                 s.GiftReady ? "TAKE IT" : null, Ui.Gold, s.GiftReady ? (Action)(() => { var g = S.ClaimGift(); if (g != null) { Sfx.Play("claim", 0.9f); Toast("Today's gift: " + g.Name); GameRoot.Instance.Save(); ShowToday(); } }) : null, s.GiftReady ? null : "TAKEN", s.GiftReady);
 
             long sHave; int sNeed; s.SeasonProgress(out sHave, out sNeed);
-            if (s.Unlocked("season") && s.SeasonWaiting == 0) y = Entry(y, Ui.Art("star"), Color.white, Sim.SeasonNames[s.Season] + " season: tier " + s.SeasonTier + " of " + Sim.SeasonTiers,
+            if (s.Unlocked("season") && s.SeasonWaiting == 0) y = Entry(y, Ui.Pic("season"), Color.white, Sim.SeasonNames[s.Season] + " season: tier " + s.SeasonTier + " of " + Sim.SeasonTiers,
                 (sNeed > 0 ? sHave + " / " + sNeed + " points to the next tier. " : "Every tier reached. ") + (s.SeasonWaiting > 0 ? s.SeasonWaiting + " reward" + (s.SeasonWaiting > 1 ? "s" : "") + " to take." : "Ends in " + Format.Time(s.SeasonLeft) + "."),
                 "OPEN", Ui.Blue, () => Open(Page.Season), null, s.SeasonWaiting > 0);
-            if (s.Unlocked("orders") && s.OrdersReady == 0) y = Entry(y, Ui.Ic("box"), Ui.Ink, "Orders from the town", s.OrdersReady > 0 ? s.OrdersReady + " ready to hand over." : s.State.orders.Count + " on the board. Filling one pays well.",
+            if (s.Unlocked("orders") && s.OrdersReady == 0) y = Entry(y, Ui.Pic("order"), Color.white, "Orders from the town", s.OrdersReady > 0 ? s.OrdersReady + " ready to hand over." : s.State.orders.Count + " on the board. Filling one pays well.",
                 "OPEN", Ui.Blue, () => Open(Page.Orders), null, s.OrdersReady > 0);
-            if (s.Unlocked("research") && !s.ResearchReady) y = Entry(y, Ui.Ic("medal"), Ui.Ink, "Research at the chart room", s.State.notes + (s.State.notes == 1 ? " note" : " notes") + " in hand." + (s.ResearchReady ? " Something can be learned." : ""),
+            if (s.Unlocked("research") && !s.ResearchReady) y = Entry(y, Ui.Pic("chart"), Color.white, "Research at the chart room", s.State.notes + (s.State.notes == 1 ? " note" : " notes") + " in hand." + (s.ResearchReady ? " Something can be learned." : ""),
                 "OPEN", Ui.Blue, () => Open(Page.Research), null, s.ResearchReady);
             if (s.Unlocked("book") && s.CollectionsWaiting == 0) { var town = s.NextTown; int cw = s.CollectionsWaiting;
-                y = Entry(y, Ui.Ic("target"), Ui.Ink, "Collections and the town", (cw > 0 ? cw + " collection" + (cw > 1 ? "s" : "") + " done: claim " + (cw > 1 ? "them" : "it") + " for your harbour. " : s.State.collections.Count + " of " + System.Array.FindAll(Sim.Collections, c => s.CollectionShown(c)).Length + " collections done. ") + (town != null ? "Next in town: " + town.Name.ToLowerInvariant() + " after " + town.Orders + " orders (" + s.State.ordersDone + ")." : "The town is all built."),
+                y = Entry(y, Ui.Pic("catch"), Color.white, "Collections and the town", (cw > 0 ? cw + " collection" + (cw > 1 ? "s" : "") + " done: claim " + (cw > 1 ? "them" : "it") + " for your harbour. " : s.State.collections.Count + " of " + System.Array.FindAll(Sim.Collections, c => s.CollectionShown(c)).Length + " collections done. ") + (town != null ? "Next in town: " + town.Name.ToLowerInvariant() + " after " + town.Orders + " orders (" + s.State.ordersDone + ")." : "The town is all built."),
                     "OPEN", Ui.Blue, () => Open(Page.Collections), null, cw > 0); }
             bool prize = s.DerbyPrizeWaiting >= 0;
-            if (s.Unlocked("derby") && !prize) y = Entry(y, Ui.Ic("trophy"), Ui.Ink, "Weekend derby", prize ? "The last derby is over: your prize is waiting." : s.DerbyOn ? "On now: " + s.DerbyScore.ToString("N0") + " points, place " + s.DerbyRankNow + " of 50. Ends in " + Format.Time(s.DerbyLeft) + "." : "Friday to Sunday, every fish landed scores. The next one starts in " + Format.Time(s.DerbyIn) + ".",
+            if (s.Unlocked("derby") && !prize) y = Entry(y, Ui.Pic("derby"), Color.white, "Weekend derby", prize ? "The last derby is over: your prize is waiting." : s.DerbyOn ? "On now: " + s.DerbyScore.ToString("N0") + " points, place " + s.DerbyRankNow + " of 50. Ends in " + Format.Time(s.DerbyLeft) + "." : "Friday to Sunday, every fish landed scores. The next one starts in " + Format.Time(s.DerbyIn) + ".",
                 "OPEN", Ui.Blue, () => Open(Page.Derby), null, prize || s.DerbyOn);
 
             if (s.Unlocked("voyages")) y = Heading(y, "VOYAGES: send a spare boat out (" + s.State.voyages.Count + " of " + s.VoyageSlots + " away)  ·  " + s.State.grounds.Count + " of " + Sim.Grounds.Length + " grounds charted");
@@ -258,20 +260,20 @@ namespace ReelEmpire.Game
             {
                 var v = s.State.voyages[i]; var d = Sim.Voyages[v.kind]; int k = i; double left = s.VoyageLeft(v);
                 if (left <= 0) continue;      // back: up top, under READY TO COLLECT
-                y = Entry(y, Resources.Load<Sprite>("UI/Species/coast_mackerel"), Color.white, d.Name, left > 0 ? "Back in " + Format.Time(left) + ": +" + Format.Money(s.VoyageWorth(v)) + " and " + d.Gems + " gems" : "Back with a full hold: +" + Format.Money(s.VoyageWorth(v)) + " and " + d.Gems + " gems",
+                y = Entry(y, Ui.Pic("voyage"), Color.white, d.Name, left > 0 ? "Back in " + Format.Time(left) + ": +" + Format.Money(s.VoyageWorth(v)) + " and " + d.Gems + " gems" : "Back with a full hold: +" + Format.Money(s.VoyageWorth(v)) + " and " + d.Gems + " gems",
                     left > 0 ? null : "UNLOAD", Ui.Green, left > 0 ? null : (Action)(() => { double cash = S.CollectVoyage(k); if (cash > 0) { Sfx.Play("coin", 0.9f); Toast("+" + Format.Money(cash) + "  +" + d.Gems + " gems"); GameRoot.Instance.Save(); ShowToday(); if (S.NewGround != null) ShowGround(S.NewGround); } }), left > 0 ? "AT SEA" : null, left <= 0);
             }
             // The second slot, shown where it would be, for someone who hasn't got it.
             if (s.Unlocked("voyages") && !s.Owns("reelempire.fleet") && Store.Available)
             {
                 var fp = Sim.Product("reelempire.fleet");
-                y = Entry(y, Ui.Ic("lock"), Ui.Dim, "Second boat slot", s.PurchaseBenefit(fp.Id) ?? fp.Blurb, "SHOP", Ui.Off, () => Open(Page.Shop), null);
+                y = Entry(y, Ui.Pic("fleet"), Color.white, "Second boat slot", s.PurchaseBenefit(fp.Id) ?? fp.Blurb, "SHOP", Ui.Off, () => Open(Page.Shop), null);
             }
             if (s.Unlocked("voyages") && s.State.voyages.Count < s.VoyageSlots)
                 for (int i = 0; i < Sim.Voyages.Length; i++)
                 {
                     var d = Sim.Voyages[i]; int k = i;
-                    y = Entry(y, Ui.Ic("compass"), Ui.Ink, d.Name + "  <size=24><color=#5A6E82>" + s.FoundOn(i) + "/3 grounds" + (s.RouteCharted(i) ? ", charted +25%" : "") + "</color></size>", d.Blurb + ": about +" + Format.Money(s.VoyageCash(d)) + " and " + d.Gems + " gems", "SEND  " + Short(s.VoyageSeconds(d)), Ui.Blue,
+                    y = Entry(y, Ui.Pic("voyage"), Color.white, d.Name + "  <size=24><color=#5A6E82>" + s.FoundOn(i) + "/3 grounds" + (s.RouteCharted(i) ? ", charted +25%" : "") + "</color></size>", d.Blurb + ": about +" + Format.Money(s.VoyageCash(d)) + " and " + d.Gems + " gems", "SEND  " + Short(s.VoyageSeconds(d)), Ui.Blue,
                         () => { if (S.StartVoyage(k)) { Sfx.Play("dispatch", 0.7f); Toast(d.Name + ": the boat is away"); Reminders.AskOnce(); GameRoot.Instance.Save(); ShowToday(); } });
                 }
 
@@ -316,7 +318,7 @@ namespace ReelEmpire.Game
             };
             double day = s.CardDayValue;
             string lasting = day > 0 ? " <color=#1A6B8C>For good:</color> a Rare hand on duty at your slowest stage adds about +" + Format.Money(day) + " a day at your pace." : "";
-            y = Entry(y, Ui.Art("star"), Color.white, "Crew chest", (s.ChestFree ? "One card. Your free chest is ready." : "One card. The next free chest is ready in " + Format.Time(s.ChestIn) + ".") + lasting,
+            y = Entry(y, Ui.Pic("ledger"), Color.white, "Crew chest", (s.ChestFree ? "One card. Your free chest is ready." : "One card. The next free chest is ready in " + Format.Time(s.ChestIn) + ".") + lasting,
                 s.ChestFree ? "OPEN FREE" : Sim.ChestGems + " GEMS", s.ChestFree ? Ui.Gold : Ui.Grape, () => { if (Time.unscaledTime - _chestAt < 0.7f) return; _chestAt = Time.unscaledTime; got(S.OpenChest(!S.ChestFree)); }, null, s.ChestFree);      // a double tap on OPEN FREE spent 40 gems
             var odds = Ui.Label("Odds", _list, "Odds: Common " + Sim.ChestOdds[0] + "%  ·  Rare " + Sim.ChestOdds[1] + "%  ·  Epic " + Sim.ChestOdds[2] + "%  ·  Legendary " + Sim.ChestOdds[3] + "%.  The " + Sim.ChestPity + "th chest without an Epic or better always holds one, and the " + Sim.LegendPity + "th without a Legendary holds Captain Brannock.", 24, Ui.Dim, TextAnchor.MiddleLeft, false);
             odds.rectTransform.Band(true, y, 44, 10); y -= 52;
@@ -384,9 +386,9 @@ namespace ReelEmpire.Game
             float y = 0;
             long have; int need; s.SeasonProgress(out have, out need);
             var prem = Sim.Product("reelempire.season");
-            y = Entry(y, Ui.Art("star"), Color.white, Sim.SeasonNames[s.Season] + " season  ·  tier " + s.SeasonTier + " of " + Sim.SeasonTiers + (need > 0 ? "  ·  " + have + " / " + need + " points" : ""),
+            y = Entry(y, Ui.Pic("season"), Color.white, Sim.SeasonNames[s.Season] + " season  ·  tier " + s.SeasonTier + " of " + Sim.SeasonTiers + (need > 0 ? "  ·  " + have + " / " + need + " points" : ""),
                 "Points come from playing: every level bought, new species, daily tasks, voyages and derby goals. Ends in " + Format.Time(s.SeasonLeft) + ".",
-                s.SeasonPremium ? null : "PASS  " + Store.Price(prem), Ui.Green, s.SeasonPremium ? null : (Action)(() => Store.Buy(prem, (ok, msg) => { Toast(msg); if (ok) Sfx.Play("confirm"); if (_screen == Page.Season) ShowSeason(); })), s.SeasonPremium ? "PREMIUM" : null, s.SeasonPremium);
+                s.SeasonPremium || s.BuyRefused(prem.Id) != null ? null : "PASS  " + Store.Price(prem), Ui.Green, s.SeasonPremium ? null : (Action)(() => Store.Buy(prem, (ok, msg) => { Toast(msg); if (ok) Sfx.Play("confirm"); if (_screen == Page.Season) ShowSeason(); })), s.SeasonPremium ? "PREMIUM" : null, s.SeasonPremium);
             // Rewards reached in the season just closed and not yet taken (or a pass approved after it closed) stay here
             // until the next season closes, when they are paid by themselves.
             if (s.LastSeasonOpen)
@@ -434,7 +436,7 @@ namespace ReelEmpire.Game
             float y = 0;
             long waiting = s.DerbyPrizeWaiting;
             if (waiting >= 0)
-                y = Entry(y, Ui.Ic("trophy"), Ui.Ink, "The last derby is over", "Take your prize for where you finished among the fifty skippers.", "TAKE PRIZE", Ui.Gold,
+                y = Entry(y, Ui.Pic("derby"), Color.white, "The last derby is over", "Take your prize for where you finished among the fifty skippers.", "TAKE PRIZE", Ui.Gold,
                     () => { int rank = S.ClaimDerbyPrize(); if (rank > 0) { Sfx.Play("star", 0.9f); Toast("You finished " + rank + (rank == 1 ? "st" : rank == 2 ? "nd" : rank == 3 ? "rd" : "th") + ": +" + Sim.DerbyPrize(rank) + " gems, +" + Sim.DerbyTokens(rank) + (Sim.DerbyTokens(rank) == 1 ? " recruit token" : " recruit tokens")); GameRoot.Instance.Save(); ShowDerby(); } }, null, true);
             if (!s.DerbyOn)
             {
@@ -443,7 +445,7 @@ namespace ReelEmpire.Game
                 y = Heading(y, "PRIZES: 1st 100 gems  ·  top 3: 60  ·  top 10: 30  ·  top 25: 15  ·  everyone: 5, and recruit tokens");
                 EndList(-y); return;
             }
-            y = Entry(y, Ui.Ic("trophy"), Ui.Ink, s.DerbyScore.ToString("N0") + " points  ·  place " + s.DerbyRankNow + " of 50", "Ends in " + Format.Time(s.DerbyLeft) + ".", null, Ui.Off, null, "ON NOW", true);
+            y = Entry(y, Ui.Pic("derby"), Color.white, s.DerbyScore.ToString("N0") + " points  ·  place " + s.DerbyRankNow + " of 50", "Ends in " + Format.Time(s.DerbyLeft) + ".", null, Ui.Off, null, "ON NOW", true);
             // This weekend's rule, then the next reward within reach: the next goal, and the next prize place on the table.
             double frac = 1 - s.DerbyLeft / (3 * 86400.0);
             var rivals = new List<long>();
@@ -528,7 +530,7 @@ namespace ReelEmpire.Game
                 else if (i == at + 1)
                 {
                     string why = s.NextHarbourBlocked;
-                    y = Entry(y, Ui.Ic("compass"), Ui.Ink, "Sail on to " + d.Name, d.Blurb + "  +" + s.RenownWaiting + " renown." + (why != null ? "  " + why + "." : ""), Format.Money(s.NextHarbourCost), Ui.Green,
+                    y = Entry(y, Ui.Pic("season"), Color.white, "Sail on to " + d.Name, d.Blurb + "  +" + s.RenownWaiting + " renown." + (why != null ? "  " + why + "." : ""), Format.Money(s.NextHarbourCost), Ui.Green,
                         why == null ? (Action)AskSailOn : null);
                 }
             }
@@ -670,41 +672,74 @@ namespace ReelEmpire.Game
         }
         static int Rank(Sim s, AchievementDef a) { return s.AchievementClaimed(a) ? 2 : s.AchievementDone(a) ? 0 : 1; }
 
+        /// <summary>A shop card: the thing itself, large, what it does and one price to press. Two or four stand in a row.</summary>
+        void ShopCard(int col, int cols, float y, float h, Sprite pic, string name, string blurb, string price, Color colour, Action tap, string tag = null)
+        {
+            var card = Ui.ArtImg("Card", _list, "card", tap == null && price == "OWNED" ? new Color(0.72f, 0.93f, 0.76f) : Color.white, 26);
+            var r = card.rectTransform; r.anchorMin = new Vector2(col / (float)cols, 1); r.anchorMax = new Vector2((col + 1) / (float)cols, 1); r.pivot = new Vector2(0.5f, 1);
+            r.offsetMin = new Vector2(7, y - h + 10); r.offsetMax = new Vector2(-7, y);
+            bool wide = cols <= 2;
+            var ic = Ui.Img("I", r, Color.white); ic.sprite = pic; ic.preserveAspect = true;
+            if (wide) ic.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(12, 4), new Vector2(226, h - 40));
+            else ic.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -14), new Vector2(210, h - 210));
+            var n = Ui.Label("N", r, name, wide ? 40 : 32, Ui.Ink, wide ? TextAnchor.UpperLeft : TextAnchor.MiddleCenter);
+            var b = Ui.Label("B", r, blurb, wide ? 28 : 30, Ui.Dim, wide ? TextAnchor.UpperLeft : TextAnchor.MiddleCenter, false);
+            n.resizeTextForBestFit = b.resizeTextForBestFit = true; n.resizeTextMinSize = 24; n.resizeTextMaxSize = wide ? 40 : 32; b.resizeTextMinSize = 23; b.resizeTextMaxSize = wide ? 29 : 30; b.verticalOverflow = VerticalWrapMode.Truncate;
+            if (wide)
+            {
+                n.rectTransform.Fill(); n.rectTransform.offsetMin = new Vector2(248, 0); n.rectTransform.offsetMax = new Vector2(-20, -18);
+                b.rectTransform.Fill(); b.rectTransform.offsetMin = new Vector2(248, 118); b.rectTransform.offsetMax = new Vector2(-18, -66);
+            }
+            else { n.rectTransform.Band(false, 158, 40, 12); b.rectTransform.Band(false, 116, 42, 10); }
+            RectTransform at;
+            if (tap != null) at = (RectTransform)Ui.Button("Buy", r, price, colour, tap, 40).transform;
+            else { at = Ui.Img("Buy", r, price == "OWNED" ? new Color(0, 0, 0, 0) : Ui.Faint, true).rectTransform; Ui.Label("L", at, price, 34, price == "OWNED" ? new Color(0.12f, 0.62f, 0.29f) : Ui.Dim).rectTransform.Fill(6); }
+            if (wide) at.Place(new Vector2(1, 0), new Vector2(1, 0), new Vector2(-18, 22), new Vector2(300, 92)); else at.Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 20), new Vector2(280, 92));
+            if (tag != null)
+            {
+                var t = Ui.ArtImg("Tag", r, "tag", Ui.Gold, 30); t.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, 2), new Vector2(210, 50));
+                var tl = Ui.Label("T", t.transform, tag, 26, Ui.Ink); tl.rectTransform.Fill(); tl.rectTransform.offsetMin = new Vector2(0, 4);
+            }
+        }
+
         void ShowShop()
         {
             var s = S;
             Frame("SHOP" + (Store.Testing ? " (TEST)" : ""));
             float y = 0;
-            y = Heading(y, "TIME WARPS: your harbour's earnings, right now" + (s.Unlocked("warps") ? " (" + s.WarpsLeft + " of " + Sim.WarpsPerDay + " left today)" : ""));
-            for (int i = 0; i < Sim.Warps.Length; i++)
-            {
-                var w = Sim.Warps[i]; int k = i; double cash = s.WarpCash(w); string blocked = s.WarpBlocked(w);
-                string toward; double share = s.WarpShare(w, out toward);
-                string now = toward == null ? "" : share >= 0.995 ? ", enough for " + (toward == "sailing on" ? "the voyage on" : toward) + " today" : ", about " + Mathf.Max(1, Mathf.RoundToInt((float)share * 100)) + "% of the way to " + toward;
-                y = Entry(y, Ui.Art("coin"), Color.white, w.Name, blocked ?? "<color=#1A6B8C>Now:</color> +" + Format.Money(cash) + " (" + (w.Hours < 24 ? w.Hours + " hour" + (w.Hours > 1 ? "s" : "") : "a whole day") + " of work at once" + now + "). Gone once spent: a crew card works for good.",
-                    w.Gems + " GEMS", Ui.Grape, blocked == null && s.State.gems >= w.Gems ? (Action)(() => { if (S.BuyWarp(k)) { Sfx.Play("coin", 0.9f); Toast("+" + Format.Money(cash)); GameRoot.Instance.Save(); ShowShop(); } }) : null);
-            }
+            Action<ProductDef> buy = pr => Store.Buy(pr, (ok, msg) => { Toast(msg); if (ok) Sfx.Play("confirm"); if (_screen == Page.Shop) ShowShop(); });
             y = Heading(y, "FOR GOOD: bought once, kept for ever");
+            int k = 0; const float Big = 344, Small = 372;
             foreach (var prod in Sim.Products)
             {
                 if (!prod.Once) continue;
-                var pr = prod; bool owned = s.Owns(prod.Id);
-                string benefit = s.PurchaseBenefit(prod.Id);
-                y = Entry(y, Ui.Art(prod.Id.EndsWith("ledger") ? "coin" : "star"), Color.white, prod.Name, prod.Blurb + (benefit != null && !owned ? "\n<color=#1E7A3E>" + benefit + "</color>" : ""), owned ? null : Store.Price(prod), Ui.Green,
-                    owned ? null : (Action)(() => Store.Buy(pr, (ok, msg) => { Toast(msg); if (ok) Sfx.Play("confirm"); if (_screen == Page.Shop) ShowShop(); })), owned ? "OWNED" : null, owned);
+                var pr = prod; bool owned = s.Owns(prod.Id); string benefit = s.PurchaseBenefit(prod.Id);
+                ShopCard(k % 2, 2, y, Big, Ui.Pic(prod.Id.Substring(prod.Id.LastIndexOf('.') + 1)), prod.Name, benefit == null || owned ? prod.Blurb : (prod.Blurb.Length + benefit.Length > 190 ? "" : prod.Blurb + "\n") + "<color=#1E7A3E>" + benefit + "</color>", owned ? "OWNED" : Store.Price(prod), Ui.Green, owned ? null : (Action)(() => buy(pr)));
+                if (k++ % 2 == 1) y -= Big;
             }
-            y = PaintRows(y);
+            if (k % 2 == 1) y -= Big;
             y = Heading(y, "GEMS");
+            k = 0;
             foreach (var prod in Sim.Products)
             {
                 if (prod.Once || prod.Season) continue;
                 var pr = prod;
-                y = Entry(y, Ui.Art("gem"), Color.white, prod.Name, prod.Blurb, Store.Price(prod), Ui.Green,
-                    () => Store.Buy(pr, (ok, msg) => { Toast(msg); if (ok) Sfx.Play("confirm"); if (_screen == Page.Shop) ShowShop(); }));
+                ShopCard(k++, 4, y, Small, Ui.Pic("gems" + k), prod.Name, prod.Gems.ToString("N0") + " gems", Store.Price(prod), Ui.Green, () => buy(pr), prod.Blurb.Contains("best value") ? "BEST VALUE" : null);
             }
+            y -= Small;
+            y = Heading(y, "TIME WARPS: your harbour's earnings, right now" + (s.Unlocked("warps") ? " (" + s.WarpsLeft + " of " + Sim.WarpsPerDay + " left today)" : ""));
+            for (int i = 0; i < Sim.Warps.Length; i++)
+            {
+                var w = Sim.Warps[i]; int n = i; double cash = s.WarpCash(w); string blocked = s.WarpBlocked(w);
+                string toward; double share = s.WarpShare(w, out toward);
+                string now = toward == null ? "" : share >= 0.995 ? ", enough for " + (toward == "sailing on" ? "the voyage on" : toward) + " today" : ", about " + Mathf.Max(1, Mathf.RoundToInt((float)share * 100)) + "% of the way to " + toward;
+                y = Entry(y, Ui.Pic("warp" + (i + 1)), Color.white, w.Name, blocked ?? "<color=#1A6B8C>Now:</color> +" + Format.Money(cash) + " (" + (w.Hours < 24 ? w.Hours + " hour" + (w.Hours > 1 ? "s" : "") : "a whole day") + " of work at once" + now + "). Gone once spent: a crew card works for good.",
+                    w.Gems + " GEMS", Ui.Grape, blocked == null && s.State.gems >= w.Gems ? (Action)(() => { if (S.BuyWarp(n)) { Sfx.Play("coin", 0.9f); Toast("+" + Format.Money(cash)); GameRoot.Instance.Save(); ShowShop(); } }) : null);
+            }
+            y = PaintRows(y);
             y = Entry(y, Ui.Ic("cart"), Ui.Ink, "Restore purchases", "Bring back what this " + (Android ? "Google account" : "Apple Account") + " has bought once.", "RESTORE", Ui.Blue, () => Store.Restore(msg => { Toast(msg); if (_screen == Page.Shop) ShowShop(); }));
-            var note = Ui.Label("Note", _list, "No forced ads: one only plays when you tap for it (a Tide Boost, a second DOUBLE, a wrench). Everything can be earned by playing.", 26, Ui.Dim, TextAnchor.MiddleCenter, false); note.rectTransform.Band(true, y, 60);
-            EndList(-y + 70);
+            var note = Ui.Label("Note", _list, "No forced ads: one only plays when you tap for it (a Tide Boost, a second DOUBLE, a wrench). Everything can be earned by playing.", 28, Ui.Dim, TextAnchor.MiddleCenter, false); note.rectTransform.Band(true, y, 76);
+            EndList(-y + 86);
         }
 
         /// <summary>Running on Android: Apple-only rows (Sign in with Apple, iCloud, Game Center) are left out, and the

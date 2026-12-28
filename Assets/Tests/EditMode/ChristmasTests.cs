@@ -103,7 +103,8 @@ namespace ReelEmpire.Tests
             Assert.That(festive / (double)hand, Is.EqualTo(Sim.FestiveHandChance).Within(0.02));
             Assert.AreEqual(5, seen.Count, "all five come to a hand line");
             // Out of season nothing festive bites.
-            t[0] = At(12, 27); var s2 = Game(t);
+            // (Sunday the 27th still belongs to the Christmas Derby, whose rules are about these fish.)
+            t[0] = At(12, 28); var s2 = Game(t);
             for (int i = 0; i < 3000; i++) Assert.IsFalse(Sim.IsFestive(s2.HandBite(1)));
         }
 

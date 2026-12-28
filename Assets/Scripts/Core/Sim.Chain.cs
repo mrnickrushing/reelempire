@@ -28,7 +28,16 @@ namespace ReelEmpire.Core
         /// <summary>Units a second a berth lands on average (rare fish included).</summary>
         public double BerthRate(HarbourState h, int berth) { return CatchOf(h, berth) * TripMean(h, BaitOf(h, berth)) / TripOf(h, berth) * WearFactor(h.berths[berth].wear); }
 
-        public double BerthUnlockCost(HarbourState h) { return h.berths.Count >= Content.Berths.Length ? double.PositiveInfinity : Content.Berths[h.berths.Count].UnlockCost * DefOf(h).Scale * Fx(h, "berthcost"); }
+        public double BerthUnlockCost(HarbourState h)
+        {
+            int n = h.berths.Count;
+            if (n >= Content.Berths.Length) return double.PositiveInfinity;
+            double cost = Content.Berths[n].UnlockCost * DefOf(h).Scale;
+            // From the second water on the last four docks open over the days spent there, each a step toward sailing on. They
+            // used to open within three minutes of arriving, and then nothing did for a week.
+            if (h.spread && n >= 4 && !LastWater(h)) cost = Math.Max(cost, SailCost(h) * Math.Pow(10, n - 9));
+            return cost * Fx(h, "berthcost");
+        }
 
         public double SkipperCost(HarbourState h, Stage stage, int berth = 0)
         {

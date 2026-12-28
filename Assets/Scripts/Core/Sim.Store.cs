@@ -20,7 +20,13 @@ namespace ReelEmpire.Core
         public string product;
         public double since;            // real time it was started
         public long season = -1;        // a Season Pass: the season it was bought for
+        public bool listed;             // whether the store's list had been read when BUY was tapped
+        public List<string> known = new List<string>();      // and what it held for this product: anything else is this purchase, whatever the clock says
     }
+
+    /// <summary>A payment delivered on this save.</summary>
+    [Serializable]
+    public sealed class PaidItem { public string product, transaction; public double at; public long season = -1; }
 
     /// <summary>One App Store transaction as the platform store reports it.</summary>
     public readonly struct StoreReceipt
@@ -75,11 +81,23 @@ namespace ReelEmpire.Core
             if (packOwed) State.packsUnpaid.Remove(product);
             else if (p.Once) { State.owned.Add(product); if (restored && p.Gems > 0) State.packsUnpaid.Add(product); }
             if (!restored) State.gems += p.Gems;
+            if (!restored) State.paid.Add(new PaidItem { product = product, transaction = transaction ?? "", at = at > 0 ? at : RealNow(), season = p.Season ? pend != null && pend.season >= 0 ? pend.season : SeasonIndex : -1 });
             if (p.Season && !restored) GrantSeasonPass(pend != null && pend.season >= 0 ? pend.season : at > 0 ? SeasonAt(at) : SeasonIndex);
             foreach (var h in State.harbours) FitCrew(h);
             if (attempt != null) EndAttempt(attempt);
             Changed?.Invoke();
             return true;
+        }
+
+        /// <summary>The till says this attempt was paid. Usually that pays it out; if the store's list got there first (the attempt
+        /// is settled), the till's id is only noted. True when the player has what was bought.</summary>
+        public bool GrantAnswered(string product, string transaction, string attempt)
+        {
+            if (State.pending.Exists(x => x.id == attempt) && Grant(product, transaction, attempt: attempt)) return true;
+            if (!string.IsNullOrEmpty(transaction) && !State.transactions.Contains(transaction)) State.transactions.Add(transaction);
+            var p = Product(product);
+            if (p != null && p.Once) EndAttempt(attempt);
+            return p != null && (!p.Once || State.owned.Contains(product));
         }
 
         /// <summary>The premium track of the season it was bought for: this one, or the one just closed when the
@@ -89,7 +107,27 @@ namespace ReelEmpire.Core
         {
             RollSeason();
             if (season != SeasonIndex && season == State.lastSeasonIndex && LastSeasonTier > 0) State.lastSeasonPremium = true;
+            else if (State.seasonPremiumIndex == SeasonIndex) State.gems += SecondPassGems;      // approved twice: never paid for nothing
             else State.seasonPremiumIndex = SeasonIndex;
+        }
+
+        /// <summary>What a second pass for a season already open pays instead (as many as a pack of about the same price).</summary>
+        public const int SecondPassGems = 700;
+        /// <summary>A pass sold later than this before the season turns could hardly give anything back.</summary>
+        public const double PassClosesAt = 2 * 86400;
+
+        /// <summary>Why this shouldn't be bought now, or null. Asked before the store's sheet opens.</summary>
+        public string BuyRefused(string product)
+        {
+            var p = Product(product);
+            if (p == null) return "That isn't for sale";
+            if (p.Once && Owns(p.Id)) return "You already own this";
+            if (!p.Season) return null;
+            RollSeason();
+            if (State.seasonPremiumIndex == SeasonIndex) return "You already have this season's pass";
+            if (State.pending.Exists(x => x.product == product && x.season == SeasonIndex && RealNow() - x.since < 86400)) return "A pass is already waiting for the store's answer";
+            if (SeasonLeft < PassClosesAt) return "This season ends in " + Format.Time(SeasonLeft) + ": the next one's pass opens then";
+            return null;
         }
 
         public static ProductDef Product(string id) { return Products.Find(x => x.Id == id); }
@@ -97,20 +135,21 @@ namespace ReelEmpire.Core
         /// <summary>How long a started purchase is watched for (Ask to Buy can take days).</summary>
         public const double PendingFor = 7 * 86400;
         /// <summary>A receipt may be stamped a little before our own clock said the purchase began.</summary>
-        public const double ClockSlack = 120;
+        public const double ClockSlack = 900;
 
         public bool HasPendingPurchases { get { return State.pending.Count > 0; } }
 
         /// <summary>Notes that a purchase is starting, so it can be paid out later if the app dies before the store answers.</summary>
         /// <summary>Notes that a purchase is starting, so it can be paid out later if the app dies before the store
         /// answers. Returns the attempt's id (null: no such product).</summary>
-        public string BeginPurchase(string product)
+        /// <param name="known">The transactions the store's list already holds for it (null: the list hasn't been read).</param>
+        public string BeginPurchase(string product, List<string> known = null)
         {
             var p = Product(product);
             if (p == null) return null;
             string id = "a" + (++_attempts) + "-" + RealNow().ToString("R", System.Globalization.CultureInfo.InvariantCulture);
             while (State.pending.Exists(x => x.id == id)) id += "x";
-            State.pending.Add(new PendingPurchase { id = id, product = product, since = RealNow(), season = p.Season ? SeasonIndex : -1 });
+            State.pending.Add(new PendingPurchase { id = id, product = product, since = RealNow(), season = p.Season ? SeasonIndex : -1, listed = known != null, known = known ?? new List<string>() });
             return id;
         }
         int _attempts;
@@ -135,6 +174,24 @@ namespace ReelEmpire.Core
             var list = new List<StoreReceipt>(receipts);
             list.Sort((a, b) => a.At.CompareTo(b.At));
             var used = new HashSet<string>();
+            // The list and the till name one payment by different ids, and the list can lag behind the till. A payment already
+            // delivered under the till's id takes its line in the list when that turns up: the one nearest to it in time, and
+            // nearer to it than to any purchase still waiting for its own.
+            foreach (var x in State.paid)
+            {
+                if (list.Exists(r => r.Transaction == x.transaction)) continue;
+                StoreReceipt? mine = null; bool mineSure = false;
+                foreach (var r in list)
+                {
+                    if (r.Product != x.product || string.IsNullOrEmpty(r.Transaction) || State.transactions.Contains(r.Transaction) || Math.Abs(r.At - x.at) > PendingFor) continue;
+                    if (State.pending.Exists(m => m.product == x.product && !(m.listed && m.known.Contains(r.Transaction)) && Math.Abs(r.At - m.since) < Math.Abs(r.At - x.at))) continue;
+                    // One that was already listed when a waiting purchase began can't be that one's: it goes first.
+                    bool sure = State.pending.Exists(m => m.product == x.product && m.listed && m.known.Contains(r.Transaction));
+                    if (mine == null || sure && !mineSure || sure == mineSure && Math.Abs(r.At - x.at) < Math.Abs(mine.Value.At - x.at)) { mine = r; mineSure = sure; }
+                }
+                if (mine == null) continue;
+                State.transactions.Add(mine.Value.Transaction); x.transaction = mine.Value.Transaction;
+            }
             var waiting = new List<PendingPurchase>(State.pending);
             waiting.Sort((a, b) => a.since.CompareTo(b.since));      // the oldest attempt takes the oldest receipt after it
             foreach (var pend in waiting)
@@ -142,7 +199,8 @@ namespace ReelEmpire.Core
                 foreach (var r in list)
                 {
                     if (r.Product != pend.product || string.IsNullOrEmpty(r.Transaction) || used.Contains(r.Transaction)) continue;
-                    if (State.transactions.Contains(r.Transaction) || r.At < pend.since - ClockSlack) continue;
+                    if (State.transactions.Contains(r.Transaction)) continue;
+                    if (pend.listed ? pend.known.Contains(r.Transaction) : r.At < pend.since - ClockSlack) continue;
                     used.Add(r.Transaction);
                     if (Grant(r.Product, r.Transaction, attempt: pend.id, at: r.At)) got.Add(Product(r.Product).Name);
                     else EndAttempt(pend.id);     // owned already
@@ -150,8 +208,35 @@ namespace ReelEmpire.Core
                 }
             }
             double now = RealNow();
-            State.pending.RemoveAll(x => now - x.since > PendingFor);
+            State.pending.RemoveAll(x => now - x.since > (x.listed ? 120 * 86400.0 : PendingFor));      // with its list noted an attempt can wait for months and still match nothing else
             return got;
+        }
+
+        /// <summary>
+        /// This harbour takes another's place (a save from the cloud, or a new game after deleting the old). What was paid for on
+        /// the other comes along: <paramref name="all"/> with everything bought, else (a new game) only what the store still has
+        /// to deliver, so nothing already paid out is paid again.
+        /// </summary>
+        public void CarryPurchases(GameState old, bool all)
+        {
+            if (old == null || old == State) return;
+            if (all && old.paid != null)
+                foreach (var x in old.paid)
+                {
+                    var p = Product(x.product);
+                    if (p == null || State.paid.Exists(y => y.product == x.product && (!string.IsNullOrEmpty(x.transaction) && y.transaction == x.transaction || Math.Abs(y.at - x.at) < 1))) continue;
+                    if (!string.IsNullOrEmpty(x.transaction) && State.transactions.Contains(x.transaction)) continue;      // delivered here as well, before payments were noted
+                    if (p.Once && State.owned.Contains(p.Id)) { State.paid.Add(x); continue; }
+                    State.gems += p.Gems;
+                    if (p.Once) State.owned.Add(p.Id);
+                    if (p.Season) { RollSeason(); if (x.season == SeasonIndex) GrantSeasonPass(x.season); }
+                    State.paid.Add(x);
+                }
+            if (all && old.owned != null) foreach (var id in old.owned) if (!State.owned.Contains(id)) State.owned.Add(id);
+            if (all && old.seasonPremiumIndex == SeasonIndex && State.seasonPremiumIndex < SeasonIndex) { RollSeason(); State.seasonPremiumIndex = SeasonIndex; }
+            if (old.transactions != null) foreach (var t in old.transactions) if (!State.transactions.Contains(t)) State.transactions.Add(t);
+            if (old.pending != null) foreach (var m in old.pending) if (!State.pending.Exists(x => x.id == m.id)) State.pending.Add(m);
+            foreach (var h in State.harbours) FitCrew(h);
         }
 
         /// <summary>One-time purchases the App Store account owns come back on a new phone. Returns how many were added.</summary>

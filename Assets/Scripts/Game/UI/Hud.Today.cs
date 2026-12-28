@@ -26,14 +26,14 @@ namespace ReelEmpire.Game
             {
                 int gi = s.GiftIndex; var gift = Sim.Gifts[gi];
                 Func<bool> take = () => S.ClaimGift() != null; instant.Add(take);
-                y = Entry(y, Ui.Art("star"), Color.white, "Day " + (gi + 1) + " gift: " + gift.Name, "A gift for every day you play: day 7 is 60 gems.", "TAKE IT", Ui.Gold, () => { if (take()) { Sfx.Play("claim", 0.9f); Toast("Today's gift: " + gift.Name); GameRoot.Instance.Save(); ShowToday(); } }, null, true);
+                y = Entry(y, Ui.Pic("gift"), Color.white, "Day " + (gi + 1) + " gift: " + gift.Name, "A gift for every day you play: day 7 is 60 gems.", "TAKE IT", Ui.Gold, () => { if (take()) { Sfx.Play("claim", 0.9f); Toast("Today's gift: " + gift.Name); GameRoot.Instance.Save(); ShowToday(); } }, null, true);
                 _todayReady.Add("gift");
             }
             var ct = s.Contract;
             if (ct != null && s.ContractDone)
             {
                 instant.Add(() => S.ClaimContract() != null);
-                y = Entry(y, Ui.Ic("box"), Ui.Ink, "Contract done: " + ct.who, s.ContractRewardText(ct) + ".", "CLAIM", Ui.Green, ClaimContract, null, true);
+                y = Entry(y, Ui.Pic("contract"), Color.white, "Contract done: " + ct.who, s.ContractRewardText(ct) + ".", "CLAIM", Ui.Green, ClaimContract, null, true);
                 _todayReady.Add("contract");
             }
             for (int i = 0; i < s.State.voyages.Count; i++)
@@ -41,7 +41,7 @@ namespace ReelEmpire.Game
                 var v = s.State.voyages[i]; if (s.VoyageLeft(v) > 0) continue;
                 var d = Sim.Voyages[v.kind]; var vv = v;
                 Func<bool> unload = () => { int at = S.State.voyages.IndexOf(vv); return at >= 0 && S.CollectVoyage(at) > 0; }; instant.Add(unload);
-                y = Entry(y, Resources.Load<Sprite>("UI/Species/coast_mackerel"), Color.white, d.Name + " is back", "A full hold: +" + Format.Money(s.VoyageWorth(v)) + " and " + d.Gems + " gems.", "UNLOAD", Ui.Green, () =>
+                y = Entry(y, Ui.Pic("voyage"), Color.white, d.Name + " is back", "A full hold: +" + Format.Money(s.VoyageWorth(v)) + " and " + d.Gems + " gems.", "UNLOAD", Ui.Green, () =>
                 {
                     if (!unload()) return;
                     Sfx.Play("coin", 0.9f); Toast(d.Name + ": unloaded"); GameRoot.Instance.Save(); ShowToday(); if (S.NewGround != null) ShowGround(S.NewGround);
@@ -57,11 +57,11 @@ namespace ReelEmpire.Game
                 _todayReady.Add("task");
             }
             // What takes its own page: these lead there.
-            if (s.Unlocked("season") && s.SeasonWaiting > 0) { y = Entry(y, Ui.Art("star"), Color.white, "Season rewards", s.SeasonWaiting + " to take on the " + Sim.SeasonNames[s.Season].ToLowerInvariant() + " season's track.", "OPEN", Ui.Blue, () => Open(Page.Season), null, true); _todayReady.Add("season"); }
-            if (s.Unlocked("orders") && s.OrdersReady > 0) { y = Entry(y, Ui.Ic("box"), Ui.Ink, "Orders ready to hand over", s.OrdersReady + " filled: the town pays when you hand " + (s.OrdersReady > 1 ? "them" : "it") + " over.", "OPEN", Ui.Blue, () => Open(Page.Orders), null, true); _todayReady.Add("orders"); }
-            if (s.Unlocked("book") && s.CollectionsWaiting > 0) { int cw = s.CollectionsWaiting; y = Entry(y, Ui.Ic("target"), Ui.Ink, "Collections done", cw + " collection" + (cw > 1 ? "s" : "") + " to claim for your harbour.", "OPEN", Ui.Blue, () => Open(Page.Collections), null, true); _todayReady.Add("collections"); }
-            if (s.Unlocked("research") && s.ResearchReady) { y = Entry(y, Ui.Ic("medal"), Ui.Ink, "Research ready", s.State.notes + " notes in hand: something can be learned.", "OPEN", Ui.Blue, () => Open(Page.Research), null, true); _todayReady.Add("research"); }
-            if (s.Unlocked("derby") && s.DerbyPrizeWaiting >= 0) { y = Entry(y, Ui.Ic("trophy"), Ui.Ink, "Derby prize", "The last derby is over: your prize is waiting.", "OPEN", Ui.Blue, () => Open(Page.Derby), null, true); _todayReady.Add("derby"); }
+            if (s.Unlocked("season") && s.SeasonWaiting > 0) { y = Entry(y, Ui.Pic("season"), Color.white, "Season rewards", s.SeasonWaiting + " to take on the " + Sim.SeasonNames[s.Season].ToLowerInvariant() + " season's track.", "OPEN", Ui.Blue, () => Open(Page.Season), null, true); _todayReady.Add("season"); }
+            if (s.Unlocked("orders") && s.OrdersReady > 0) { y = Entry(y, Ui.Pic("order"), Color.white, "Orders ready to hand over", s.OrdersReady + " filled: the town pays when you hand " + (s.OrdersReady > 1 ? "them" : "it") + " over.", "OPEN", Ui.Blue, () => Open(Page.Orders), null, true); _todayReady.Add("orders"); }
+            if (s.Unlocked("book") && s.CollectionsWaiting > 0) { int cw = s.CollectionsWaiting; y = Entry(y, Ui.Pic("catch"), Color.white, "Collections done", cw + " collection" + (cw > 1 ? "s" : "") + " to claim for your harbour.", "OPEN", Ui.Blue, () => Open(Page.Collections), null, true); _todayReady.Add("collections"); }
+            if (s.Unlocked("research") && s.ResearchReady) { y = Entry(y, Ui.Pic("chart"), Color.white, "Research ready", s.State.notes + " notes in hand: something can be learned.", "OPEN", Ui.Blue, () => Open(Page.Research), null, true); _todayReady.Add("research"); }
+            if (s.Unlocked("derby") && s.DerbyPrizeWaiting >= 0) { y = Entry(y, Ui.Pic("derby"), Color.white, "Derby prize", "The last derby is over: your prize is waiting.", "OPEN", Ui.Blue, () => Open(Page.Derby), null, true); _todayReady.Add("derby"); }
 
             if (_todayReady.Count > 0)
             {

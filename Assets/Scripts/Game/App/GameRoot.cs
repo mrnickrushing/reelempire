@@ -42,15 +42,15 @@ namespace ReelEmpire.Game
             if (cloud != null)
             {
                 var meta = CloudSave.Meta();
-                var step = CloudRules.Decide(state != null, meta, CloudSave.Me, CloudSave.Seen);
-                if (step == CloudStep.Adopt) { cloud.Repair(); state = cloud; CloudSave.Seen = cloud.savedAt; _adoptedCloud = true; }
+                var step = state == null ? CloudRules.Decide(false, meta, CloudSave.Me, CloudSave.Seen) : CloudSave.Step(meta);
+                if (step == CloudStep.Adopt) { cloud.Repair(); state = cloud; CloudSave.Seen = cloud.savedAt; CloudSave.Know(meta); _adoptedCloud = true; }
                 else if (step == CloudStep.Offer) { PendingCloud = cloud; PendingMeta = meta; }
             }
             CloudSave.NewerElsewhere += meta => { if (PendingCloud != null) return; var c = CloudSave.Fetch(); if (c == null) return; PendingCloud = c; PendingMeta = meta; if (Hud.Instance != null) Hud.Instance.OfferCloud(); };
             bool fresh = state == null;
             // Android reads its cloud copy (Google Play Games) after launch: a new game begun before it has been seen
             // must not overwrite it (CloudSave.Fresh; the player is asked when it turns up).
-            if (fresh) { state = GameState.New(); if (PlayCloud.Supported) CloudSave.Fresh = true; }
+            if (fresh) { state = GameState.New(); CloudSave.Fresh = true; }
             Sim = new Sim(state) { UtcOffset = System.TimeZoneInfo.Local.GetUtcOffset(System.DateTime.Now).TotalSeconds };
             if (fresh) Sim.StartAtMorning();
             if (!fresh && state.savedAt > 0) AwaySeconds = System.Math.Max(0, SaveSystem.Now - state.savedAt);
@@ -163,14 +163,21 @@ namespace ReelEmpire.Game
             PendingCloud = null; PendingMeta = null;
             if (cloud == null) return;
             CloudSave.Seen = meta != null ? meta.SavedAt : cloud.savedAt;
-            if (useCloud) { cloud.Repair(); Rebuild(cloud); SaveSystem.Save(Sim.State); }
-            else Save(true);
+            CloudSave.Know(meta);
+            cloud.Repair();
+            // What was paid for on the harbour that gives way comes along, whichever that is.
+            if (useCloud)
+            {
+                var here = Sim.State; double away = System.Math.Max(0, SaveSystem.Now - cloud.savedAt);
+                Rebuild(cloud, here, away); SaveSystem.Save(Sim.State);
+            }
+            else { Sim.CarryPurchases(cloud, true); Save(true); }
         }
 
         void OnApplicationPause(bool paused)
         {
             if (paused) { Save(true); Reminders.Schedule(); }
-            else { Reminders.Clear(); Reminders.CheckTapped(); PlayCloud.Resume(); }
+            else { Reminders.Clear(); Reminders.CheckTapped(); PlayCloud.Resume(); if (Sim != null) Sim.UtcOffset = System.TimeZoneInfo.Local.GetUtcOffset(System.DateTime.Now).TotalSeconds; }
             if (!paused)
                 if (Sim != null && Sim.State.savedAt > 0) { AwaySeconds = System.Math.Max(0, SaveSystem.Now - Sim.State.savedAt); if (Hud.Instance != null) Hud.Instance.OfferAway(); }
         }
@@ -180,15 +187,19 @@ namespace ReelEmpire.Game
         /// <summary>Starts over (Editor and Settings): deletes the save and rebuilds everything.</summary>
         public void Restart()
         {
+            var old = Sim.State;
             SaveSystem.Delete();
             CloudSave.Erase();
             Rebuild(GameState.New()); Sim.StartAtMorning();
+            Sim.CarryPurchases(old, false);      // a payment the store still has to deliver isn't lost with the harbour
+            SaveSystem.Save(Sim.State);
         }
 
-        void Rebuild(GameState state)
+        void Rebuild(GameState state, GameState paidOn = null, double away = 0)
         {
             Sim = new Sim(state) { UtcOffset = System.TimeZoneInfo.Local.GetUtcOffset(System.DateTime.Now).TotalSeconds };
-            AwaySeconds = 0;
+            Sim.CarryPurchases(paidOn, true);
+            AwaySeconds = away;
             AnglerView.Hide(); TrophyHall.Hide(); HarbourView.PreviewId = null;      // or the camera stays locked where they put it
             if (HarbourView.Instance != null) Destroy(HarbourView.Instance.gameObject);
             if (Hud.Instance != null) Destroy(Hud.Instance.gameObject);

@@ -57,6 +57,7 @@ namespace ReelEmpire.Core
             State.orders.RemoveAll(o => o.harbour == old.id);      // the town left behind can't be served
             old.cash = 0;
             var fresh = GameState.NewHarbour(WaterIndex(old) + 1);
+            fresh.spread = true;
             State.harbours.Add(fresh);
             FitCrew(fresh);
             State.at = State.harbours.Count - 1;

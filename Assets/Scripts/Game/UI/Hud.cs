@@ -209,6 +209,7 @@ namespace ReelEmpire.Game
             UpdateFlyers();
             UpdateBonus();
             UpdateRate();
+            if (s.State.settledGems > 0 && _toast == null && !ModalOpen && !ScreenOpen && !AnglingOpen) Toast("Finished but not collected: +" + s.TakeSettled() + " gems");
             UpdateNav();
             UpdateTutorial();
             UpdateCalm();

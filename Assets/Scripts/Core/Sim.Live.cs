@@ -66,6 +66,10 @@ namespace ReelEmpire.Core
         void RollTasks()
         {
             if (Today <= State.taskDay && State.taskBase.Count == Tasks.Length) return;
+            // Finished and not collected before midnight: paid, not lost.
+            if (State.taskBase.Count == Tasks.Length && State.taskDay >= 0)
+                for (int i = 0; i < Tasks.Length; i++)
+                    if ((State.taskClaimed & (1 << i)) == 0 && Tasks[i].Count(State) - State.taskBase[i] >= Tasks[i].Need) { Settle(Tasks[i].Gems); AddSeasonPoints(30); }
             State.taskDay = Today; State.taskClaimed = 0;
             State.taskBase.Clear();
             foreach (var t in Tasks) State.taskBase.Add(t.Count(State));
