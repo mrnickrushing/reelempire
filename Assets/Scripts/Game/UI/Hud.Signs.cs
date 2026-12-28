@@ -43,7 +43,7 @@ namespace ReelEmpire.Game
             var h = H; _signBerths = h.berths.Count;
             for (int i = 0; i < h.berths.Count; i++) { int k = i; _berthSigns.Add(MakeSign(() => OpenSheet(Stage.Berth, k))); }
             _dockSign = MakeSign(() => OpenSheet(Stage.Dock, 0)); _hallSign = MakeSign(() => OpenSheet(Stage.Hall, 0)); _marketSign = MakeSign(() => OpenSheet(Stage.Market, 0));
-            _nextSign = h.berths.Count < Content.Berths.Length ? MakeSign(UnlockBerth, 278) : null;
+            _nextSign = h.berths.Count < Content.Berths.Length ? MakeSign(UnlockBerth, 278) : S.LastWater(h) ? null : MakeSign(() => Open(Page.Harbours), 290);
             BuildWorkSigns();
             _orderSign = MakeSign(() => Open(Page.Orders), 250); _orderSign.Up.gameObject.SetActive(false); _orderSign.Label.rectTransform.offsetMax = new Vector2(-8, 0);
             if (_nextSign != null) { _nextSign.Up.gameObject.SetActive(false); _nextSign.Rt.pivot = new Vector2(1, 0); }      // it reaches out over the water from the pier's end
@@ -209,9 +209,12 @@ namespace ReelEmpire.Game
             }
             if (_nextSign != null)
             {
-                double cost = s.BerthUnlockCost(h); bool can = h.cash >= cost;
-                Put(_nextSign.Rt, view.NextBerthSign(h.berths.Count), From(5), true);
-                _nextSign.Label.text = can ? "+ DOCK  " + Format.Money(cost) : "+ DOCK  " + Format.Money(cost) + "  <size=22>" + Mathf.FloorToInt((float)(h.cash / cost * 100)) + "%</size>";
+                // Every dock open: the sign says how far the next water is instead (it used to vanish, and nothing said what the saving was for).
+                bool sail = h.berths.Count >= Content.Berths.Length;
+                double cost = sail ? s.SailCost(h) : s.BerthUnlockCost(h); bool can = h.cash >= cost;
+                Put(_nextSign.Rt, sail ? view.BerthSign(h.berths.Count - 1) + new Vector3(-17, 0, 2) : view.NextBerthSign(h.berths.Count), From(5), true);
+                if (sail) _nextSign.Label.text = can ? "SAIL ON!" : "SAIL ON  " + Mathf.FloorToInt((float)(h.cash / cost * 100)) + "%";
+                else _nextSign.Label.text = can ? "+ DOCK  " + Format.Money(cost) : "+ DOCK  " + Format.Money(cost) + "  <size=22>" + Mathf.FloorToInt((float)(h.cash / cost * 100)) + "%</size>";
                 _nextSign.Label.rectTransform.offsetMax = new Vector2(-8, 0);
                 _nextSign.Back.color = can ? Ui.Gold : Color.white;
             }

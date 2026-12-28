@@ -40,9 +40,9 @@ namespace ReelEmpire.Core
             new GoalDef { Id = "species10", Text = "Catch 10 different species", Have = s => s.SpeciesCaught, Need = 10, Gems = 15 },
             new GoalDef { Id = "berth6", Text = "Open the sixth dock", Have = s => s.H.berths.Count, Need = 6, CashSeconds = 90, Point = Stage.Berth, PointBerth = 5 },
             new GoalDef { Id = "smoke", Text = "Build the Smokehouse", Have = s => s.OwnsGoods(s.H, 3) ? 1 : 0, Need = 1, Gems = 15, Point = Stage.Hall },
-            new GoalDef { Id = "l100", Text = "Reach level 100 at any dock", Have = s => s.BestBerthLevel, Need = 100, Gems = 20 },
-            new GoalDef { Id = "berth8", Text = "Open all eight docks", Have = s => s.H.berths.Count, Need = 8, Gems = 25 },
-            new GoalDef { Id = "can", Text = "Build the Cannery", Have = s => s.OwnsGoods(s.H, 4) ? 1 : 0, Need = 1, Gems = 25, Point = Stage.Hall },
+            new GoalDef { Id = "l100", Text = "Reach level 100 at any dock", Have = s => s.State.harbours.Count > 1 ? 100 : s.BestBerthLevel, Need = 100, Gems = 20 },
+            new GoalDef { Id = "berth8", Text = "Open all eight docks", Have = s => s.State.harbours.Count > 1 ? 8 : s.H.berths.Count, Need = 8, Gems = 25 },
+            new GoalDef { Id = "can", Text = "Build the Cannery", Have = s => s.State.harbours.Count > 1 ? 1 : s.OwnsGoods(s.H, 4) ? 1 : 0, Need = 1, Gems = 25, Point = Stage.Hall },
             new GoalDef { Id = "l150", Text = "Reach level 150 at any dock", Have = s => s.State.harbours.Count > 1 ? 150 : s.BestBerthLevel, Need = 150, Gems = 30 },
             new GoalDef { Id = "river", Text = "Sail on to Alder River: tap the harbour's name at the top", Have = s => s.State.harbours.Count, Need = 2, Gems = 50 },
         };

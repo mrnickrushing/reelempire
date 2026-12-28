@@ -60,14 +60,14 @@ namespace ReelEmpire.Core
                 }
             }
             int kind = n % 5;
-            if (kind == 4 && CaughtIn(h.id) > Book.In(h.id).Count - 2) kind = 3;       // two new ones must still be in this water
+            if (kind == 4 && CaughtIn(h.id) > Book.In(h.id).Count - 5) kind = 3;       // the last few (a legend, a storm fish) can take weeks: not a step on the way
             State.goalKind = kind;
             switch (kind)
             {
                 case 0:
                     int low = 0; for (int i = 1; i < h.berths.Count; i++) if (h.berths[i].level < h.berths[low].level) low = i;
                     if (h.berths[low].level >= Content.MaxLevel) { State.goalKind = 3; goto case 3; }
-                    State.goalBerth = low; State.goalTarget = Math.Min(Content.MaxLevel, Math.Max(Content.NextMilestone(h.berths[low].level), h.berths[low].level + 5)); break;
+                    State.goalBerth = low; State.goalTarget = Math.Min(Content.MaxLevel, Math.Min(h.berths[low].level + 10, Math.Max(Content.NextMilestone(h.berths[low].level), h.berths[low].level + 5))); break;      // a milestone 50 levels off stood for weeks
                 case 1:
                     if (h.dock >= Content.MaxLevel) { State.goalKind = 3; goto case 3; }
                     State.goalTarget = Math.Min(Content.MaxLevel, h.dock + 10 - h.dock % 10); break;

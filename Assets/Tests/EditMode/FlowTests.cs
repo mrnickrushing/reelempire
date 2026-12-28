@@ -171,5 +171,47 @@ namespace ReelEmpire.Tests
             Assert.AreEqual(CloudStep.Upload, CloudRules.Decide(true, old, "me", 0, false, new[] { old.ToString() }), "answered for");
             Assert.AreEqual(CloudStep.Upload, CloudRules.Decide(true, mine, "me", 0, false, new[] { old.ToString() }));
         }
+
+        // ---- the middle of the game ----
+
+        static Sim AtTheRiver(System.Func<double> now)
+        {
+            var s = TestGame.New(); s.RealNow = now;
+            s.State.goalIndex = Sim.Goals.Count; s.State.tutorialStep = 2;
+            while (s.H.berths.Count < 8) { s.H.cash = 1e15; s.UnlockBerth(); }
+            return s;
+        }
+
+        [Test]
+        public void SailingOnLeavesNoStepOrContractBehind()
+        {
+            double t = 1_700_000_000; var s = AtTheRiver(() => t);
+            s.State.goalKind = 0; s.State.goalTarget = 250; s.State.goalBerth = 0;
+            s.State.contract = new Contract { kind = (int)ContractKind.Hand, need = 5, harbour = s.H.id };
+            s.H.cash = 1e15; Assert.IsTrue(s.OpenNextHarbour(), s.NextHarbourBlocked);
+            Assert.IsNull(s.Contract);
+            Assert.LessOrEqual(s.Goal.Need, 20, "something the first jetty can do: " + s.Goal.Text);
+        }
+
+        [Test]
+        public void TheOrderBoardFillsWhileAway()
+        {
+            double t = 1_700_000_000; var s = AtTheRiver(() => t);
+            s.Tick(1); int full = s.State.orders.Count; Assert.GreaterOrEqual(full, 2);
+            s.State.ordersDone = 5; s.State.orders.Clear(); s.State.orderAt = t + Sim.OrderGap;
+            t += 12 * 3600; s.Tick(1);
+            Assert.AreEqual(full, s.State.orders.Count);
+        }
+
+        [Test]
+        public void ALineLeftOnForAnOrderCostsNoNight()
+        {
+            double t = 1_700_000_000; var s = AtTheRiver(() => t);
+            for (int i = 0; i < 8; i++) s.HireSkipper(Stage.Berth, i);
+            s.HireSkipper(Stage.Dock); s.HireSkipper(Stage.Market); s.H.hall = 60; s.H.cash = 1e15; s.BuyGoods(1); s.BuyGoods(2);
+            s.H.goods = s.BestGoods; double best = s.AwayEarnings(3600);
+            s.H.goods = 0; Assert.AreEqual(best, s.AwayEarnings(3600), best * 1e-9);
+            Assert.AreEqual(0, s.H.goods, "and the hall is as it was left");
+        }
     }
 }

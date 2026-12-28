@@ -98,6 +98,13 @@ namespace ReelEmpire.Core
         public double AwayEarnings(double seconds)
         {
             if (seconds < 60) return 0;
+            // With nobody to say otherwise the hall runs what pays best: a line left on for an order used to cost the whole night.
+            int line = H.goods; H.goods = BestGoods;
+            try { return AwayAt(seconds); } finally { H.goods = line; }
+        }
+
+        double AwayAt(double seconds)
+        {
             double boost = Boosted ? BoostMult : 1, idle = IdleRate(H) / boost;      // the boost is for playing, not for sleeping
             if (idle > 0) return idle * Math.Min(seconds, AwayCap);
             // Skippers but not both managers yet: a neighbour sells some of the catch for you, half an hour's worth at most.

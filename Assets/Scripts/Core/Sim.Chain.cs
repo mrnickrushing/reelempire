@@ -175,8 +175,8 @@ namespace ReelEmpire.Core
         public bool HireSkipper(Stage stage, int berth = 0)
         {
             var h = H;
+            if (stage == Stage.Berth && (berth < 0 || berth >= h.berths.Count)) return false;
             if (stage == Stage.Hall || HasSkipper(h, stage, berth)) return false;
-            if (stage == Stage.Berth && berth >= h.berths.Count) return false;
             double cost = SkipperCost(h, stage, berth);
             if (h.cash + 1e-9 < cost) return false;
             h.cash -= cost;

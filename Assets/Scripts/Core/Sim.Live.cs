@@ -69,7 +69,7 @@ namespace ReelEmpire.Core
             // Finished and not collected before midnight: paid, not lost.
             if (State.taskBase.Count == Tasks.Length && State.taskDay >= 0)
                 for (int i = 0; i < Tasks.Length; i++)
-                    if ((State.taskClaimed & (1 << i)) == 0 && Tasks[i].Count(State) - State.taskBase[i] >= Tasks[i].Need) { Settle(Tasks[i].Gems); AddSeasonPoints(30); }
+                    if ((State.taskClaimed & (1 << i)) == 0 && Tasks[i].Count(State) - State.taskBase[i] >= Tasks[i].Need) { Settle(Tasks[i].Gems); AddSeasonPoints(60); }
             State.taskDay = Today; State.taskClaimed = 0;
             State.taskBase.Clear();
             foreach (var t in Tasks) State.taskBase.Add(t.Count(State));
@@ -82,7 +82,7 @@ namespace ReelEmpire.Core
         public bool ClaimTask(int i)
         {
             if (i < 0 || i >= Tasks.Length || !TaskDone(i) || TaskClaimed(i)) return false;
-            State.taskClaimed |= 1 << i; State.gems += Tasks[i].Gems; AddSeasonPoints(30);
+            State.taskClaimed |= 1 << i; State.gems += Tasks[i].Gems; AddSeasonPoints(60);
             Touch();
             return true;
         }

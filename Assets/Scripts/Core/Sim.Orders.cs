@@ -50,8 +50,9 @@ namespace ReelEmpire.Core
             }
             if (State.orders.Count >= OrderSlotCount) { State.orderAt = RealNow() + OrderGap; return; }
             if (RealNow() < State.orderAt) return;
-            State.orders.Add(NewOrder((int)(Roll() * 3)));
-            State.orderAt = RealNow() + OrderGap;
+            // One place for every ten minutes gone by, also while the game was closed.
+            while (State.orders.Count < OrderSlotCount && RealNow() >= State.orderAt) { State.orders.Add(NewOrder((int)(Roll() * 3))); State.orderAt += OrderGap; }
+            if (State.orders.Count >= OrderSlotCount || State.orderAt < RealNow()) State.orderAt = RealNow() + OrderGap;
             Touch();
         }
 
@@ -154,11 +155,12 @@ namespace ReelEmpire.Core
             double cash = OrderCash(o);
             Pay(h, cash); State.gems += o.gems + (TieLevel(o.who) >= 3 ? 1 : 0);
             TieNews = Deliver(o.who) ?? TieNews;
-            if (o.kind == (int)OrderKind.Hand) { State.recipes.Add(h.id + ":" + o.goods); RecipeLearned = Content.Goods[o.goods].Name + " recipe from " + o.who + ": that line is worth 10% more here."; }
+            if (o.kind == (int)OrderKind.Hand && State.recipes.FindAll(r => r == h.id + ":" + o.goods).Count >= 3) State.tokens += 2;      // known by heart: the chef pays in recruit tokens
+            else if (o.kind == (int)OrderKind.Hand) { State.recipes.Add(h.id + ":" + o.goods); RecipeLearned = Content.Goods[o.goods].Name + " recipe from " + o.who + ": that line is worth 10% more here."; }
             State.notes += o.kind == (int)OrderKind.Rarity && o.rarity >= (int)Rarity.Rare ? 2 : 1;      // what the chart room learns from the town
             if (Unlocked("wear")) AddWrenches(1);       // the town pays in kind too
             State.orders.RemoveAt(index); State.ordersDone++;
-            AddSeasonPoints(15);
+            AddSeasonPoints(30);
             if (State.orders.Count == OrderSlotCount - 1) State.orderAt = RealNow() + OrderGap;
             Touch();
             return cash;

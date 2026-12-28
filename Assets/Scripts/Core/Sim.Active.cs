@@ -254,7 +254,7 @@ namespace ReelEmpire.Core
                 default: State.tokens += 3; break;
             }
             State.contract = new Contract(); State.contractAt = RealNow() + ContractEvery; State.contractsDone++;
-            AddSeasonPoints(25);
+            AddSeasonPoints(40);
             Touch();
             return text;
         }
