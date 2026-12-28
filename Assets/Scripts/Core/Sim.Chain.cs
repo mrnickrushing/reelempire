@@ -28,11 +28,21 @@ namespace ReelEmpire.Core
         /// <summary>Units a second a berth lands on average (rare fish included).</summary>
         public double BerthRate(HarbourState h, int berth) { return CatchOf(h, berth) * TripMean(h, BaitOf(h, berth)) / TripOf(h, berth) * WearFactor(h.berths[berth].wear); }
 
-        public double BerthUnlockCost(HarbourState h) { return h.berths.Count >= Content.Berths.Length ? double.PositiveInfinity : Content.Berths[h.berths.Count].UnlockCost * DefOf(h).Scale * Fx(h, "berthcost"); }
+        public double BerthUnlockCost(HarbourState h)
+        {
+            int n = h.berths.Count;
+            if (n >= Content.Berths.Length) return double.PositiveInfinity;
+            double cost = Content.Berths[n].UnlockCost * DefOf(h).Scale;
+            // From the second water on the last four docks open over the days spent there, each a step toward sailing on. They
+            // used to open within three minutes of arriving, and then nothing did for a week.
+            if (h.spread && n >= 4 && !LastWater(h)) cost = Math.Max(cost, SailCost(h) * Math.Pow(10, n - 9));
+            return cost * Fx(h, "berthcost");
+        }
 
         public double SkipperCost(HarbourState h, Stage stage, int berth = 0)
         {
-            if (!State.freeSkipperUsed) return 0;
+            // The free one is the skipper Marta promises, for a boat: hired for the porters first, her promise was broken.
+            if (!State.freeSkipperUsed && stage == Stage.Berth) return 0;
             double s = DefOf(h).Scale;
             switch (stage)
             {
@@ -165,13 +175,12 @@ namespace ReelEmpire.Core
         public bool HireSkipper(Stage stage, int berth = 0)
         {
             var h = H;
+            if (stage == Stage.Berth && (berth < 0 || berth >= h.berths.Count)) return false;
             if (stage == Stage.Hall || HasSkipper(h, stage, berth)) return false;
-            if (stage == Stage.Berth && berth >= h.berths.Count) return false;
             double cost = SkipperCost(h, stage, berth);
             if (h.cash + 1e-9 < cost) return false;
             h.cash -= cost;
-            State.freeSkipperUsed = true;
-            if (stage == Stage.Berth) h.berths[berth].skipper = true; else if (stage == Stage.Dock) h.dockSkipper = true; else h.marketSkipper = true;
+            if (stage == Stage.Berth) { State.freeSkipperUsed = true; h.berths[berth].skipper = true; } else if (stage == Stage.Dock) h.dockSkipper = true; else h.marketSkipper = true;
             Touch();
             return true;
         }

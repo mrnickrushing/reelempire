@@ -233,7 +233,7 @@ namespace ReelEmpire.Game
                 var rt = (RectTransform)b.transform; rt.anchorMin = new Vector2(i / 4f, 1); rt.anchorMax = new Vector2((i + 1) / 4f, 1); rt.pivot = new Vector2(0.5f, 1); rt.offsetMin = new Vector2(2, 0); rt.offsetMax = new Vector2(-2, 0); rt.anchoredPosition = new Vector2(0, top); rt.sizeDelta = new Vector2(rt.sizeDelta.x, 60);
             }
             _upgrade = Ui.Button("Upgrade", right, null, Ui.Green, null, 44);
-            var hold = _upgrade.gameObject.AddComponent<HoldButton>(); hold.Fire = DoUpgrade;
+            var hold = _upgrade.gameObject.AddComponent<HoldButton>(); hold.Fire = DoUpgrade; hold.For = stage + " " + berth;
             ((RectTransform)_upgrade.transform).Band(false, 0, 124);
             _upgradeLabel = Ui.Label("L", _upgrade.transform, "", 40, Color.white, TextAnchor.UpperCenter); _upgradeLabel.rectTransform.Fill(); _upgradeLabel.rectTransform.offsetMax = new Vector2(0, -14); _upgradeLabel.Stroke(2.5f);
             _upgradeCost = Ui.Label("C", _upgrade.transform, "", 36, Color.white, TextAnchor.LowerCenter); _upgradeCost.rectTransform.Fill(); _upgradeCost.rectTransform.offsetMin = new Vector2(0, 26); _upgradeCost.Stroke(2f);
@@ -279,14 +279,22 @@ namespace ReelEmpire.Game
     public sealed class HoldButton : MonoBehaviour, UnityEngine.EventSystems.IPointerDownHandler, UnityEngine.EventSystems.IPointerUpHandler, UnityEngine.EventSystems.IPointerExitHandler
     {
         public Func<bool> Fire;
-        bool _down; float _next, _gap;
+        public string For = "";      // what it buys: a hold never carries over to another panel
+        static string _heldFor;
+        // Shared: every purchase draws the sheet again, and with it this button. The new one takes the finger over (a hold used to buy once).
+        static bool _down; static float _next, _gap;
 
-        public void OnPointerDown(UnityEngine.EventSystems.PointerEventData e) { _down = Fire != null && Fire(); _gap = 0.32f; _next = Time.unscaledTime + 0.42f; }
+        void Start() { if (_down && (!Pressed || _heldFor != For)) _down = false; }
+        static bool Pressed { get { var p = UnityEngine.InputSystem.Pointer.current; return p != null && p.press.isPressed; } }
+        void OnDisable() { if (!Pressed) _down = false; }
+
+        public void OnPointerDown(UnityEngine.EventSystems.PointerEventData e) { _heldFor = For; _down = Fire != null && Fire(); _gap = 0.32f; _next = Time.unscaledTime + 0.42f; }
         public void OnPointerUp(UnityEngine.EventSystems.PointerEventData e) { _down = false; }
         public void OnPointerExit(UnityEngine.EventSystems.PointerEventData e) { _down = false; }
 
         void Update()
         {
+            if (_down && !Pressed) _down = false;      // the lift may have gone to the button this one replaced
             if (!_down || Time.unscaledTime < _next) return;
             if (!Fire()) { _down = false; return; }
             _gap = Mathf.Max(0.05f, _gap * 0.82f);

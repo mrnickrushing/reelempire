@@ -54,7 +54,7 @@ platform code, tools and conventions are the same.
   for 5 minutes (`BoostLasts`), 30 at most, while playing. UI: the ribbon opens THE VOYAGE
   (`Hud.ShowHarbours`), the x2 badge under the gems is the boost. Each water has its own colours and plants
   (`World/Layout.cs` `Theme.For`). Money reads K, M, B, T, aa, ab... (`Format.Money`).
-- First-run tutorial (`UI/Hud.Tutorial.cs`, `GameState.tutorialStep` 0/1/2): Marta's welcome card, then her speech
+- First-run tutorial (`UI/Hud.Tutorial.cs`, `GameState.tutorialStep` 0/1/2): no welcome card (half the players never tapped the first boat behind it), her speech
   bubble (lines in `Coach`, keyed by guide step up to `berth3`) beside the pointing hand, a goodbye card, SKIP at any
   time. Her portrait is rendered from the kit character (`art-src/free/faces/jobs.json` through `icon_render.py`).
 - Daily play (`Core/Sim.Live.cs`, the TODAY page in `Hud.Screens`): the seven-day gift (`ClaimGift`; a missed day
@@ -206,3 +206,21 @@ Only one Unity Editor open at a time on this machine.
   `ClientId` is the OAuth web client "Reel Empire sign-in (web)" in Google Cloud project `rushingtech-reel-games`.
   Delete everything signs out of it. The stats worker's `/v1/apple/revoke` needs the secrets `SIWA_TEAM_ID`,
   `SIWA_KEY_ID`, `SIWA_PRIVATE_KEY`; `/v1/forget` deletes an install's statistics.
+
+## The first minutes, money and clocks (December 2026, `FlowTests` hold the rules)
+
+- **The first steps are calm** (`Hud.From(step)`, `UpdateCalm`): until the first sale there is a boat, a porter and a truck, the view close to each (`CameraRig.Steer`), Marta's words beside it
+  and nothing else. The rest of the screen appears step by step. The first twelve goals pay by themselves; CLAIM starts after them. New parts of the game come one lesson at a time
+  (`LessonGap`), a button only with its lesson; works, contracts, wear and research wait for the second day (`Sim.Unlocked`).
+- **Touches**: a tap may stray 3 mm (`DragPad.Slop`), the TAP bubbles count as what they float over, and the event system's drag threshold is 2 mm. Pixels are not millimetres: check new gestures
+  against `Screen.dpi`. The HUD moves in from the notch and the harbour with it: test with `SafeArea.DebugInset = (0.069, 0.053)`.
+- **Payments** (`Sim.Store`): `BuyRefused` before the store's sheet, `BeginPurchase(product, known)` notes what the store's list already held, `GrantAnswered` for the till's answer, `ReconcilePurchases`
+  for the list's. RevenueCat's list and the till name one payment by different ids: the list's id comes first. `CarryPurchases` whenever one save replaces another. After changing any of it replay
+  random histories, not just the tests.
+- **Clocks**: any new saved real time or day number must be added to `RepairClock` (`Sim.Clock`). Day stamps are repaired only after the clock has stayed back for 20 hours, so winding it wins nothing.
+- **Cloud**: only a copy this device took, was kept over or wrote may be written over (`CloudSave.Know`, `CloudRules.Decide(known)`); everything else is offered.
+- What was finished and not collected is paid when its day or derby is over (`Settle`, `TakeSettled`).
+- **Speed**: `FrameBudget` works from the rate the screen really gives (60 on a 90 Hz Android screen is 45; Low Power Mode is 30), drops MSAA and AO before resolution, and Android starts without
+  AO. Models are imported readable (`ArtImport`), or phones silently skip merging the scenery. A hire makes one porter or truck, not the whole harbour (`HarbourView.MakeCarriers`).
+- **Middle game**: from the second water on docks 5 to 8 are priced toward sailing on (`HarbourState.spread`); with all eight open the dock sign becomes SAIL ON with how far it is.
+- **Pictures**: page rows and shop cards show the thing itself (`Ui.Pic`, `Resources/UI/Pics`, rendered from the free models by `Tools/blender/icon_render.py` with `art-src/free/faces/pics_jobs.json`).

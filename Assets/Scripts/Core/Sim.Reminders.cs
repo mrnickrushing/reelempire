@@ -20,7 +20,7 @@ namespace ReelEmpire.Core
                 all.Add(new Reminder { In = AwayCap, Title = "The docks are full at " + Def.Name, Body = "Your crews have landed all they can hold. Come and collect." });
             foreach (var v in State.voyages)
                 if (VoyageLeft(v) > 60) all.Add(new Reminder { In = VoyageLeft(v), Title = "A boat is back", Body = Voyages[v.kind].Name + ": the hold is full. Come and unload." });
-            if (DerbyIn > 600 && DerbyIn < 3 * 86400)
+            if (Unlocked("derby") && DerbyIn > 600 && DerbyIn < 3 * 86400)
                 all.Add(new Reminder { In = DerbyIn, Title = "The weekend derby is on", Body = "Every fish you land counts until Sunday night. Fifty skippers, one prize table." });
             if (DerbyOn && DerbyLeft > 4 * 3600 && State.derbyScore > 0)
                 all.Add(new Reminder { In = DerbyLeft - 3 * 3600, Title = "The derby ends in 3 hours", Body = "There's still time to climb the table." });
@@ -44,6 +44,7 @@ namespace ReelEmpire.Core
             foreach (var r in all.OrderBy(r => r.In))
             {
                 if (plan.Count >= 2) break;
+                if (plan.Count == 1 && r.In < 20 * 3600 && all.Count > 2) continue;      // the second is for tomorrow: two within a few hours left the next day without one
                 if (plan.Count > 0 && r.In - plan[plan.Count - 1].In < 600) continue;
                 plan.Add(r);
             }

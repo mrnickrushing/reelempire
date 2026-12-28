@@ -42,15 +42,15 @@ namespace ReelEmpire.Game
             if (cloud != null)
             {
                 var meta = CloudSave.Meta();
-                var step = CloudRules.Decide(state != null, meta, CloudSave.Me, CloudSave.Seen);
-                if (step == CloudStep.Adopt) { cloud.Repair(); state = cloud; CloudSave.Seen = cloud.savedAt; _adoptedCloud = true; }
-                else if (step == CloudStep.Offer) { PendingCloud = cloud; PendingMeta = meta; }
+                var step = state == null ? CloudRules.Decide(false, meta, CloudSave.Me, CloudSave.Seen) : CloudSave.Step(meta);
+                if (step == CloudStep.Adopt) { cloud.Repair(); state = cloud; CloudSave.Seen = cloud.savedAt; CloudSave.Know(meta); _adoptedCloud = true; }
+                else if (step == CloudStep.Offer) { PendingCloud = cloud; PendingMeta = meta; _offerWhose = PlayCloud.PlayerId; }
             }
-            CloudSave.NewerElsewhere += meta => { if (PendingCloud != null) return; var c = CloudSave.Fetch(); if (c == null) return; PendingCloud = c; PendingMeta = meta; if (Hud.Instance != null) Hud.Instance.OfferCloud(); };
+            CloudSave.NewerElsewhere += meta => { if (PendingCloud != null) return; var c = CloudSave.Fetch(); if (c == null) return; PendingCloud = c; PendingMeta = meta; _offerWhose = PlayCloud.PlayerId; if (Hud.Instance != null) Hud.Instance.OfferCloud(); };
             bool fresh = state == null;
             // Android reads its cloud copy (Google Play Games) after launch: a new game begun before it has been seen
             // must not overwrite it (CloudSave.Fresh; the player is asked when it turns up).
-            if (fresh) { state = GameState.New(); if (PlayCloud.Supported) CloudSave.Fresh = true; }
+            if (fresh) { state = GameState.New(); CloudSave.Fresh = true; }
             Sim = new Sim(state) { UtcOffset = System.TimeZoneInfo.Local.GetUtcOffset(System.DateTime.Now).TotalSeconds };
             if (fresh) Sim.StartAtMorning();
             if (!fresh && state.savedAt > 0) AwaySeconds = System.Math.Max(0, SaveSystem.Now - state.savedAt);
@@ -123,7 +123,7 @@ namespace ReelEmpire.Game
             if (Sim.State.tutorialStep == 2) Ads.Start();      // no advert SDK while Marta is still teaching
             Ads.Tick();
             Sfx.Christmas = Sim.ChristmasSeason;
-            Shader.SetGlobalFloat("_SnowCover", Sim.ChristmasSeason ? 1 : 0);
+            Shader.SetGlobalFloat("_SnowCover", Sim.ChristmasSeason && !TrophyHall.Open ? 1 : 0);      // not on the hall's own floor
             Sfx.TickMusic(Sim.Night, Time.unscaledDeltaTime);
             Sfx.TickAmbience(Sim.Night, Time.unscaledDeltaTime);
             if ((_saveIn -= Time.unscaledDeltaTime) <= 0) { _saveIn = 10f; Save(); }
@@ -155,6 +155,7 @@ namespace ReelEmpire.Game
         /// <summary>A newer save from another device, waiting for the player's choice (null: none).</summary>
         public GameState PendingCloud { get; private set; }
         public CloudMeta PendingMeta { get; private set; }
+        string _offerWhose = "";
 
         /// <summary>The player's answer to "continue from your other device?".</summary>
         public void ResolveCloud(bool useCloud)
@@ -162,15 +163,23 @@ namespace ReelEmpire.Game
             var cloud = PendingCloud; var meta = PendingMeta;
             PendingCloud = null; PendingMeta = null;
             if (cloud == null) return;
+            if (PlayCloud.Supported && _offerWhose != PlayCloud.PlayerId) { CloudSave.Recheck(); return; }      // someone else has signed in to Play Games since: their own copy is looked at
             CloudSave.Seen = meta != null ? meta.SavedAt : cloud.savedAt;
-            if (useCloud) { cloud.Repair(); Rebuild(cloud); SaveSystem.Save(Sim.State); }
-            else Save(true);
+            CloudSave.Know(meta);
+            cloud.Repair();
+            // What was paid for on the harbour that gives way comes along, whichever that is.
+            if (useCloud)
+            {
+                var here = Sim.State; double away = System.Math.Max(0, SaveSystem.Now - cloud.savedAt);
+                Rebuild(cloud, here, away); SaveSystem.Save(Sim.State);
+            }
+            else { Sim.CarryPurchases(cloud, true); Save(true); }
         }
 
         void OnApplicationPause(bool paused)
         {
             if (paused) { Save(true); Reminders.Schedule(); }
-            else { Reminders.Clear(); Reminders.CheckTapped(); PlayCloud.Resume(); }
+            else { Reminders.Clear(); Reminders.CheckTapped(); PlayCloud.Resume(); if (Sim != null) Sim.UtcOffset = System.TimeZoneInfo.Local.GetUtcOffset(System.DateTime.Now).TotalSeconds; }
             if (!paused)
                 if (Sim != null && Sim.State.savedAt > 0) { AwaySeconds = System.Math.Max(0, SaveSystem.Now - Sim.State.savedAt); if (Hud.Instance != null) Hud.Instance.OfferAway(); }
         }
@@ -180,15 +189,20 @@ namespace ReelEmpire.Game
         /// <summary>Starts over (Editor and Settings): deletes the save and rebuilds everything.</summary>
         public void Restart()
         {
+            var old = Sim.State;
             SaveSystem.Delete();
             CloudSave.Erase();
             Rebuild(GameState.New()); Sim.StartAtMorning();
+            Sim.CarryPurchases(old, false);      // a payment the store still has to deliver isn't lost with the harbour
+            SaveSystem.Save(Sim.State);
         }
 
-        void Rebuild(GameState state)
+        void Rebuild(GameState state, GameState paidOn = null, double away = 0)
         {
             Sim = new Sim(state) { UtcOffset = System.TimeZoneInfo.Local.GetUtcOffset(System.DateTime.Now).TotalSeconds };
-            AwaySeconds = 0;
+            Sim.CarryPurchases(paidOn, true);
+            AwaySeconds = away;
+            AnglerView.Hide(); TrophyHall.Hide(); HarbourView.PreviewId = null;      // or the camera stays locked where they put it
             if (HarbourView.Instance != null) Destroy(HarbourView.Instance.gameObject);
             if (Hud.Instance != null) Destroy(Hud.Instance.gameObject);
             HarbourView.Create(transform);

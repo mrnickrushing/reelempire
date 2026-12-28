@@ -236,6 +236,15 @@ namespace ReelEmpire.Core
         void RollDerby()
         {
             if (State.derbyIndex == DerbyIndex) return;
+            // Marks reached and not claimed, and a prize still waiting from the derby before, are paid as the new one begins.
+            for (int i = 0; i < DerbyGoals.Length; i++)
+                if (State.derbyIndex >= 0 && State.derbyScore >= DerbyGoalOf(State.derbyIndex, i) && (State.derbyGoals & (1 << i)) == 0) { Settle(DerbyGoalGems[i]); AddSeasonPoints(40); }
+            if (State.derbyScore > 0 && State.derbyLastScore > 0 && State.derbyPrizeFor < State.derbyLastIndex)
+            {
+                int rank = DerbyRank(State.derbyLastIndex, State.derbyLastScore, 1);
+                Settle(DerbyPrize(rank)); State.tokens += DerbyTokens(rank); State.derbyPrizeFor = State.derbyLastIndex;
+                if (rank < State.derbyBest || State.derbyBest == 0) State.derbyBest = rank;
+            }
             // Keep the last one's result until its prize is taken.
             if (State.derbyScore > 0 && State.derbyPrizeFor < State.derbyIndex) { State.derbyLastIndex = State.derbyIndex; State.derbyLastScore = State.derbyScore; }
             State.derbyIndex = DerbyIndex; State.derbyScore = 0; State.derbyGoals = 0; State.derbyKinds.Clear();
@@ -294,8 +303,8 @@ namespace ReelEmpire.Core
             get
             {
                 RollDerby();
+                if (State.derbyLastScore > 0 && State.derbyPrizeFor < State.derbyLastIndex) return State.derbyLastIndex;      // the older first: taking the newer one crossed it out
                 if (!DerbyOn && State.derbyScore > 0 && State.derbyPrizeFor < State.derbyIndex) return State.derbyIndex;
-                if (State.derbyLastScore > 0 && State.derbyPrizeFor < State.derbyLastIndex) return State.derbyLastIndex;
                 return -1;
             }
         }
@@ -304,9 +313,10 @@ namespace ReelEmpire.Core
         public int ClaimDerbyPrize()
         {
             long d = DerbyPrizeWaiting; if (d < 0) return 0;
-            long score = d == State.derbyIndex ? State.derbyScore : State.derbyLastScore;
+            bool older = State.derbyLastScore > 0 && d == State.derbyLastIndex;
+            long score = older ? State.derbyLastScore : State.derbyScore;
             int rank = DerbyRank(d, score, 1);
-            State.gems += DerbyPrize(rank); State.tokens += DerbyTokens(rank); State.derbyPrizeFor = d; State.derbyLastScore = 0;
+            State.gems += DerbyPrize(rank); State.tokens += DerbyTokens(rank); State.derbyPrizeFor = d; if (older) State.derbyLastScore = 0;
             if (rank < State.derbyBest || State.derbyBest == 0) State.derbyBest = rank;
             Touch();
             return rank;

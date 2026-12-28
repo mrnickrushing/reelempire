@@ -65,7 +65,7 @@ namespace ReelEmpire.Core
         void RollChristmas()
         {
             var d = LocalDate;
-            if (!InSeason(d) || State.xmasYear == d.Year) return;
+            if (!InSeason(d) || d.Year <= State.xmasYear) return;      // a later year only: winding the date on and back reopened every door
             State.xmasYear = d.Year; State.xmasDoors = 0;
         }
 
@@ -122,7 +122,9 @@ namespace ReelEmpire.Core
         /// <summary>Now and then in the season a catch is one of the festive fish instead (null: not this time).</summary>
         SpeciesDef FestiveBite(bool byHand)
         {
-            if (!ChristmasActive || Roll() >= (byHand ? FestiveHandChance : FestiveBoatChance)) return null;
+            // Through the whole of a Christmas Derby too, when its weekend runs past the 26th: its rules are about these fish.
+            bool derby = DerbyOn && DerbyFormatNow == DerbyFormat.Christmas && (State.goalIndex >= 12 || State.harbours.Count > 1);
+            if (!ChristmasActive && !derby || Roll() >= (byHand ? FestiveHandChance : FestiveBoatChance)) return null;
             var odds = byHand ? FestiveHandOdds : FestiveBoatOdds;
             int roll = (int)(Roll() * 100), r = 0, acc = 0;
             for (; r < odds.Length - 1; r++) { acc += odds[r]; if (roll < acc) break; }

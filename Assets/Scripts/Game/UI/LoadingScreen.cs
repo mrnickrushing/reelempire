@@ -17,7 +17,7 @@ namespace ReelEmpire.Game
 
         static readonly string[] Tips =
         {
-            "The weakest stage holds the whole harbour back. The chain bar at the top glows red on it.",
+            "The weakest stage holds the whole harbour back. The four circles at the bottom show it: the red one is too slow.",
             "Hire a skipper and the boat sails by itself, even while you're away.",
             "Levels 10, 25, 50 and 100 double a dock. Level 25 and 100 make its boat twice as fast.",
             "The market has a favourite every day: that product sells for half as much again.",
@@ -26,7 +26,7 @@ namespace ReelEmpire.Game
             "Some fish only bite at night, in the rain or in one season. Check the book.",
             "The first catch of a new species pays gems.",
             "A new dock lands eight times what the one before it does.",
-            "The docks hold two hours of work while you're away. Come back before they fill.",
+            "The docks hold a few hours of work while you're away. Come back before they fill.",
             "Buy NEXT to go straight to the next milestone level.",
             "No forced ads: one only plays when you tap for it.",
         };

@@ -59,9 +59,11 @@ namespace ReelEmpire.Game
                 Look.Flash = 1;
                 _nextFlash = Time.time + (Random.value < 0.3f ? 0.18f : Random.Range(4f, 11f));
             }
-            int key = (int)w * 4 + (snow ? 1 : 0) + (xmas ? 2 : 0);
+            bool inside = TrophyHall.Open;
+            int key = inside ? -2 : (int)w * 4 + (snow ? 1 : 0) + (xmas ? 2 : 0);
             if (key == _shown) return;
             _shown = key;
+            if (inside) { _ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear); return; }
             var main = _ps.main; var em = _ps.emission;
             bool wet = w == Weather.Rain || w == Weather.Storm;
             em.rateOverTime = !wet ? (xmas ? 140 : 0) : snow ? 450 : w == Weather.Storm ? 2200 : 1100;      // at Christmas a few flakes are always falling

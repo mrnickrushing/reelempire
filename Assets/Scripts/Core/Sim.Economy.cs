@@ -98,7 +98,18 @@ namespace ReelEmpire.Core
         public double AwayEarnings(double seconds)
         {
             if (seconds < 60) return 0;
-            return IdleRate(H) / (Boosted ? BoostMult : 1) * Math.Min(seconds, AwayCap);      // the boost is for playing, not for sleeping
+            // With nobody to say otherwise the hall runs what pays best: a line left on for an order used to cost the whole night.
+            int line = H.goods; H.goods = BestGoods;
+            try { return AwayAt(seconds); } finally { H.goods = line; }
+        }
+
+        double AwayAt(double seconds)
+        {
+            double boost = Boosted ? BoostMult : 1, idle = IdleRate(H) / boost;      // the boost is for playing, not for sleeping
+            if (idle > 0) return idle * Math.Min(seconds, AwayCap);
+            // Skippers but not both managers yet: a neighbour sells some of the catch for you, half an hour's worth at most.
+            // Whoever left in the first five minutes used to come back to nothing at all.
+            return State.harbours.Count == 1 && H.berths.Exists(b => b.skipper) ? RewardRate(H) / boost * 0.25 * Math.Min(seconds, 1800) : 0;
         }
 
         // The welcome-back card's payout is worked out once, when the card is shown, and kept in the save until it is

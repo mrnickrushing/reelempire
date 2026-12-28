@@ -28,7 +28,7 @@ namespace ReelEmpire.Game
             data.renderPostProcessing = true;
             data.antialiasing = AntialiasingMode.FastApproximateAntialiasing;
             var urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
-            if (urp != null) { urp.shadowDistance = 420; urp.shadowCascadeCount = 2; }
+            if (urp != null) { urp.shadowDistance = 420; urp.shadowCascadeCount = Application.isMobilePlatform ? 1 : 2; }      // every tree was drawn into both
 
             var vol = go.AddComponent<Volume>();
             vol.isGlobal = true;

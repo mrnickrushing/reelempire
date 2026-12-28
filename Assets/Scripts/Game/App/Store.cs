@@ -21,6 +21,8 @@ namespace ReelEmpire.Game
         void Restore(Action<int> done);
         /// <summary>The account's transactions, for <see cref="Sim.ReconcilePurchases"/> (null if they can't be read now).</summary>
         void Receipts(Action<List<StoreReceipt>> done);
+        /// <summary>The transactions the store's list held for a product when it was last read (null: not read yet).</summary>
+        List<string> Known(string productId);
         /// <summary>Ties purchases to the signed-in account (Sign in with Apple user id), or null to go anonymous.</summary>
         void Identify(string appUserId);
     }
@@ -93,8 +95,9 @@ namespace ReelEmpire.Game
             if (_buying != null && Time.realtimeSinceStartup - _buyingSince < BuyTimeout) { done(false, "A purchase is already under way"); return; }
             if (_buying != null) Reconcile();      // the last one never answered: look for its receipt
             var sim = GameRoot.Sim;
-            if (p.Once && sim.Owns(p.Id)) { done(false, "You already own this"); return; }
-            string attempt = sim.BeginPurchase(p.Id);
+            string no = sim.BuyRefused(p.Id);
+            if (no != null) { done(false, no); return; }
+            string attempt = sim.BeginPurchase(p.Id, Current.Known(p.Id));
             if (!GameRoot.Instance.Stow())
             {
                 // The attempt isn't on disk, so a charge followed by a crash could never be made good: stop before the till.
@@ -112,9 +115,8 @@ namespace ReelEmpire.Game
                 switch (outcome)
                 {
                     case PurchaseOutcome.Paid:
-                        ok = GameRoot.Sim.Grant(p.Id, txOrMessage, attempt: attempt);
+                        ok = GameRoot.Sim.GrantAnswered(p.Id, txOrMessage, attempt);
                         msg = ok ? p.Name + (Testing ? " added (test purchase)" : " added. Thank you!") : "Already delivered";
-                        if (!ok) GameRoot.Sim.EndAttempt(attempt);
                         Telemetry.Log("Purchase.completed", ("Purchase.product", p.Id), ("Purchase.granted", ok ? "true" : "false"));
                         break;
                     case PurchaseOutcome.Cancelled:
@@ -177,6 +179,7 @@ namespace ReelEmpire.Game
 
         public void Restore(Action<int> done) { done(0); }
         public void Receipts(Action<List<StoreReceipt>> done) { done(new List<StoreReceipt>()); }
+        public List<string> Known(string productId) { return new List<string>(); }
         public void Identify(string appUserId) { }
     }
 
@@ -215,7 +218,7 @@ namespace ReelEmpire.Game
                 yield return null;
                 Store._booted = true;
                 if (Store._hasPendingUser) Store.Identify(Store._pendingUser);
-                else ReelEmpire.Game.Store.Reconcile();
+                Store.Receipts(list => ReelEmpire.Game.Store.Deliver(list));      // reads the list at once: Known needs it, and so does anything owed
                 Store.LoadPrices();
             }
         }
@@ -225,6 +228,7 @@ namespace ReelEmpire.Game
         {
             public override void CustomerInfoReceived(Purchases.CustomerInfo info)
             {
+                Listed = ToReceipts(info) ?? Listed;
                 if (Switching) return;      // mid-switch it may still be the outgoing account's; the switch delivers
                 if (GameRoot.Sim != null && GameRoot.Sim.HasPendingPurchases) ReelEmpire.Game.Store.Deliver(ToReceipts(info));
             }
@@ -238,6 +242,9 @@ namespace ReelEmpire.Game
             return info.NonSubscriptionTransactions.Where(t => t != null)
                 .Select(t => new StoreReceipt(t.ProductIdentifier, t.TransactionIdentifier, (t.PurchaseDate.ToUniversalTime() - Epoch).TotalSeconds)).ToList();
         }
+
+        static List<StoreReceipt> Listed;      // the store's list as last read
+        public List<string> Known(string productId) { return Listed == null ? null : Listed.Where(r => r.Product == productId).Select(r => r.Transaction).ToList(); }
 
         static string[] Ids { get { return Sim.Products.Select(p => p.Id).ToArray(); } }
 
@@ -274,17 +281,20 @@ namespace ReelEmpire.Game
         public void Purchase(string productId, Action<PurchaseOutcome, string> done)
         {
             if (!_booted) { done(PurchaseOutcome.Cancelled, "The shop is still loading. Try again in a moment."); return; }
+            var before = Known(productId);
             _purchases.PurchaseProduct(productId, result =>
             {
                 if (result.UserCancelled) { done(PurchaseOutcome.Cancelled, "Purchase cancelled"); return; }
                 if (result.Error != null) { done(PurchaseOutcome.Failed, result.Error.Message); return; }
+                // RevenueCat keeps one answer slot: a late answer to an earlier purchase can land here. The list settles that one.
+                if (!string.IsNullOrEmpty(result.ProductIdentifier) && result.ProductIdentifier != productId) { ReelEmpire.Game.Store.Deliver(ToReceipts(result.CustomerInfo)); done(PurchaseOutcome.Failed, "Still waiting for the store"); return; }
+                // The list's id first: it is the one every later look at the list will show. The till has its own, and one payment
+                // under two ids was paid out twice.
+                var r = ToReceipts(result.CustomerInfo); Listed = r ?? Listed;
+                string id = r == null ? null : r.Where(x => x.Product == productId).OrderByDescending(x => x.At).Select(x => x.Transaction).FirstOrDefault();
                 var tx = result.StoreTransaction;
-                string id = tx != null ? tx.TransactionIdentifier : null;
-                if (string.IsNullOrEmpty(id))       // fall back to the account's newest transaction for this product
-                {
-                    var r = ToReceipts(result.CustomerInfo);
-                    if (r != null) id = r.Where(x => x.Product == productId).OrderByDescending(x => x.At).Select(x => x.Transaction).FirstOrDefault();
-                }
+                bool stale = string.IsNullOrEmpty(id) || (before != null ? before.Contains(id) : GameRoot.Sim.State.transactions.Contains(id) && !GameRoot.Sim.State.paid.Exists(x => x.transaction == id && GameRoot.Sim.RealNow() - x.at < 600));
+                if (stale && tx != null && !string.IsNullOrEmpty(tx.TransactionIdentifier)) id = tx.TransactionIdentifier;      // the list hasn't caught up
                 if (string.IsNullOrEmpty(id)) id = "rc-" + Guid.NewGuid().ToString("N");
                 done(PurchaseOutcome.Paid, id);
             }, "inapp");

@@ -58,7 +58,7 @@ namespace ReelEmpire.Core
         public const double DockCost = 18, HallCost = 40, MarketCost = 25;          // first level-up
         public const double DeckTrips = 4;                                          // a berth's crate holds this many trips
         public const double PileSeconds = 45;                                       // the hall's floor holds this long of the dock's pace
-        public const double SkipperBerth = 3, SkipperDock = 400, SkipperMarket = 2500;   // berth: times its unlock cost (the first is free)
+        public const double SkipperBerth = 3, SkipperDock = 400, SkipperMarket = 800;   // berth: times its unlock cost (the first is free)
         public const double FreshDay = 1.5;                                         // the market's product of the day sells for this much more
 
         public static readonly BerthDef[] Berths =

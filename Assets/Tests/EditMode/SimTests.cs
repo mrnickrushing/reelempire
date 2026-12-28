@@ -554,6 +554,9 @@ namespace ReelEmpire.Tests
         public void ACrateDriftsInAfterAWhileAndPaysOnce()
         {
             var s = TestGame.New();
+            s.Tick(Sim.BonusFirst * 2);
+            Assert.That(s.BonusAfloat, Is.False, "not while the first steps are being learnt");
+            s.State.goalIndex = 6;
             int seen = 0; s.BonusAppeared += () => seen++;
             s.Tick(Sim.BonusFirst - 5);
             Assert.That(s.BonusAfloat, Is.False);
@@ -609,6 +612,8 @@ namespace ReelEmpire.Tests
             var s = TestGame.New();
             foreach (var f in Sim.Features) Assert.That(s.Unlocked(f), Is.False, f);
             s.TapBerth(0); s.Tick(5);
+            Assert.That(s.Unlocked("book"), Is.False, "the first fish is not news: the porter is next");
+            s.State.goalIndex = 4;
             Assert.That(s.Unlocked("book"), Is.True);
             Assert.That(s.Unlocked("crew"), Is.False);
             s.H.cash = 1e12;
@@ -1054,7 +1059,11 @@ namespace ReelEmpire.Tests
             s.H.berths[0].level = 10; s.State.goalIndex = 8;
             foreach (var f in new[] { "bait", "works", "angling" }) Assert.That(s.Unlocked(f), Is.False, f);
             s.State.goalIndex = 12;
-            foreach (var f in new[] { "bait", "works", "angling" }) Assert.That(s.Unlocked(f), Is.True, f);
+            foreach (var f in new[] { "bait", "angling" }) Assert.That(s.Unlocked(f), Is.True, f);
+            s.State.firstDay = s.Today;
+            Assert.That(s.Unlocked("works"), Is.False, "something new for the second day");
+            s.State.firstDay = s.Today - 1;
+            Assert.That(s.Unlocked("works"), Is.True);
         }
 
         /// <summary>Three hours of someone using everything, in every harbour: nothing throws, nothing goes negative or not-a-number.</summary>

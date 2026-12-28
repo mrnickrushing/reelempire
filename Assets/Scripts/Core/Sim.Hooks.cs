@@ -60,14 +60,14 @@ namespace ReelEmpire.Core
                 }
             }
             int kind = n % 5;
-            if (kind == 4 && CaughtIn(h.id) > Book.In(h.id).Count - 2) kind = 3;       // two new ones must still be in this water
+            if (kind == 4 && CaughtIn(h.id) > Book.In(h.id).Count - 5) kind = 3;       // the last few (a legend, a storm fish) can take weeks: not a step on the way
             State.goalKind = kind;
             switch (kind)
             {
                 case 0:
                     int low = 0; for (int i = 1; i < h.berths.Count; i++) if (h.berths[i].level < h.berths[low].level) low = i;
                     if (h.berths[low].level >= Content.MaxLevel) { State.goalKind = 3; goto case 3; }
-                    State.goalBerth = low; State.goalTarget = Math.Min(Content.MaxLevel, Math.Max(Content.NextMilestone(h.berths[low].level), h.berths[low].level + 5)); break;
+                    State.goalBerth = low; State.goalTarget = Math.Min(Content.MaxLevel, Math.Min(h.berths[low].level + 10, Math.Max(Content.NextMilestone(h.berths[low].level), h.berths[low].level + 5))); break;      // a milestone 50 levels off stood for weeks
                 case 1:
                     if (h.dock >= Content.MaxLevel) { State.goalKind = 3; goto case 3; }
                     State.goalTarget = Math.Min(Content.MaxLevel, h.dock + 10 - h.dock % 10); break;
@@ -123,6 +123,7 @@ namespace ReelEmpire.Core
         void TickBonus(double dt)
         {
             if (State.bonusLeft > 0) { State.bonusLeft -= dt; if (State.bonusLeft <= 0) State.bonusIn = NextBonusIn(); return; }
+            if (State.goalIndex < 6 && State.harbours.Count == 1) return;      // not while the first steps are being learnt: it pulled the eye from the boat
             if (State.bonusIn <= 0) State.bonusIn = BonusFirst;
             State.bonusIn -= dt;
             if (State.bonusIn <= 0) { State.bonusLeft = BonusStays; State.bonusSeed = (int)(Roll() * 1000000); BonusAppeared?.Invoke(); }
@@ -192,12 +193,14 @@ namespace ReelEmpire.Core
         public bool Unlocked(string feature)
         {
             int berths = MostBerths; bool veteran = State.renovations > 0 || State.harbours.Count > 1;
+            // The second day has something new to it: fourteen systems used to open in the first quarter of an hour.
+            bool later = State.firstDay >= 0 && Today > State.firstDay || berths >= 6;
             bool coached = State.goalIndex >= 12;       // Marta's twelve steps come first: nothing new is thrown in while she is teaching
             switch (feature)
             {
-                case "book": return State.trips > 0;
+                case "book": return State.trips > 0 && State.goalIndex >= 4 || veteran;
                 case "christmas": return ChristmasActive;
-                case "awards": return State.goalIndex >= 3 || veteran;
+                case "awards": return State.goalIndex >= 6 || veteran;
                 case "today": return State.goalIndex >= 5 || veteran;
                 case "boost": return State.goalIndex >= 7 || State.boostUsedAt.Count > 0 || veteran;
                 case "crew": return berths >= 3 || State.crew.Count > 0 || veteran;
@@ -206,11 +209,11 @@ namespace ReelEmpire.Core
                 case "season": return berths >= 6 || veteran;
                 case "harbours": return berths >= 7 || veteran;
                 case "bait": return BestBerthLevel >= 10 && coached || veteran;
-                case "works": return berths >= 3 && coached || veteran;
+                case "works": return berths >= 3 && coached && later || veteran || H.works.Exists(l => l > 0);
                 case "angling": return berths >= 2 && coached || veteran || State.errand >= 2;      // Marta's errand hands over the rod early
-                case "contracts": return berths >= 4 && coached || veteran;
-                case "wear": return berths >= 3 && coached || veteran;
-                case "research": return State.notes > 0 || State.research.Count > 0 || veteran;
+                case "contracts": return berths >= 4 && coached && later || veteran || State.contract != null && State.contract.need > 0;
+                case "wear": return berths >= 3 && coached && later || veteran;
+                case "research": return State.notes >= 3 && coached && later || State.research.Count > 0 || veteran;
                 case "orders": return berths >= 4 || State.ordersDone > 0 || State.orders.Count > 0 || veteran;
                 case "warps": return veteran;      // not in Features: no news card, the shop says when they open
             }

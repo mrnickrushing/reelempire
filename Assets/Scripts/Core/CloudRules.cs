@@ -43,11 +43,14 @@ namespace ReelEmpire.Core
     /// </summary>
     public static class CloudRules
     {
-        public static CloudStep Decide(bool haveLocal, CloudMeta cloud, string me, double seen, bool fresh = false)
+        /// <param name="known">The copies this device took, was kept over or wrote itself (their meta text). Any other copy is
+        /// somebody's progress, whatever its date: a clock that was wrong, or a harbour from before this phone, proves nothing.</param>
+        public static CloudStep Decide(bool haveLocal, CloudMeta cloud, string me, double seen, bool fresh = false, System.Collections.Generic.ICollection<string> known = null)
         {
             if (cloud == null) return CloudStep.Upload;
             if (!haveLocal) return CloudStep.Adopt;
             if (fresh) return CloudStep.Offer;
+            if (known != null && known.Count > 0) return cloud.Device == me || known.Contains(cloud.ToString()) ? CloudStep.Upload : CloudStep.Offer;
             if (cloud.Device != me && cloud.SavedAt > seen + 1) return CloudStep.Offer;
             return CloudStep.Upload;
         }

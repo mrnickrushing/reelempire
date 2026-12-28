@@ -20,8 +20,9 @@ namespace ReelEmpire.Game
     {
         const string SaveKey = "reelempire.save", MetaKey = "reelempire.meta", SeenPref = "cloud.seen", PushedPref = "cloud.pushed", FreshPref = "cloud.fresh";
         const string ErasePref = "cloud.erase";      // Delete account asked for the cloud copy to go (real time), until it has
+        const string KnownPref = "cloud.known", WhosePref = "cloud.whose";
         const float Every = 60f;
-        static float _next;
+        static float _next, _since = -1;      // when iCloud was first there to ask
 
 #if UNITY_IOS && !UNITY_EDITOR
         [DllImport("__Internal")] static extern bool CWCloudAvailable();
@@ -75,11 +76,25 @@ namespace ReelEmpire.Game
             set { if (value) PlayerPrefs.SetInt(FreshPref, 1); else PlayerPrefs.DeleteKey(FreshPref); PlayerPrefs.Save(); }
         }
 
+        /// <summary>The copies this device took, was kept over or wrote (the last dozen).</summary>
+        static System.Collections.Generic.List<string> KnownCopies { get { return new System.Collections.Generic.List<string>(PlayerPrefs.GetString(KnownPref, "").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries)); } }
+        /// <summary>The player has answered for this copy, or this device wrote it.</summary>
+        public static void Know(CloudMeta m)
+        {
+            if (m == null) return;
+            var all = KnownCopies; all.Remove(m.ToString()); all.Add(m.ToString());
+            while (all.Count > 12) all.RemoveAt(0);
+            PlayerPrefs.SetString(KnownPref, string.Join("\n", all)); PlayerPrefs.SetString(WhosePref, PlayCloud.Supported ? PlayCloud.PlayerId ?? "" : ""); PlayerPrefs.DeleteKey(FreshPref); PlayerPrefs.Save();
+        }
+
         /// <summary>What to do about the cloud copy now that there is a game on this device.</summary>
-        static CloudStep Step(CloudMeta meta)
+        public static CloudStep Step(CloudMeta meta)
         {
             if (meta == null) { if (Fresh) Fresh = false; return CloudStep.Upload; }   // nothing there to protect
-            return CloudRules.Decide(true, meta, Me, Seen, Fresh);
+            // Another Play Games player signed in on this phone: their saved game is theirs, even if this very phone wrote it.
+            string whose = PlayerPrefs.GetString(WhosePref, "");
+            if (PlayCloud.Supported && whose.Length > 0 && whose != PlayCloud.PlayerId) return CloudStep.Offer;
+            return CloudRules.Decide(true, meta, Me, Seen, Fresh, KnownCopies);
         }
 
         /// <summary>Looks at the cloud copy again and raises <see cref="NewerElsewhere"/> if the player has to choose.
@@ -133,6 +148,9 @@ namespace ReelEmpire.Game
             {
                 if (EraseDue) DropCopy();      // the deletion still owed goes out with this write: the old harbours never stay
                 var meta = Meta();
+                // A new game on an iPhone: iCloud may need a moment to bring the old harbour. Nothing is written before it had time to.
+                if (_since < 0) _since = Time.realtimeSinceStartup;
+                if (Fresh && LandsAtOnce && meta == null && (Time.realtimeSinceStartup - _since < 120 || !string.IsNullOrEmpty(CWCloudGet(SaveKey)))) { CWCloudSync(); return; }
                 if (Step(meta) == CloudStep.Offer) { NewerElsewhere?.Invoke(meta); return; }
                 var mine = new CloudMeta { SavedAt = s.savedAt, Stars = stars, Device = Me };
                 CWCloudSet(SaveKey, Pack(JsonUtility.ToJson(s)));
@@ -148,6 +166,7 @@ namespace ReelEmpire.Game
         {
             if (EraseDue && CloudRules.EraseLanded(EraseAskedAt, hasSave, written)) { PlayerPrefs.DeleteKey(ErasePref); PlayerPrefs.DeleteKey(EraseWhosePref); PlayerPrefs.Save(); }
             if (written == null || written.Device != Me) return;
+            Know(written);
             double seen = CloudRules.SeenAfter(Seen, written, Me);
             if (seen != Seen) Seen = seen;
             PlayerPrefs.SetString(PushedPref, written.SavedAt.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
@@ -190,7 +209,7 @@ namespace ReelEmpire.Game
         public static void Erase()
         {
             PlayerPrefs.DeleteKey(FreshPref);
-            PlayerPrefs.DeleteKey(SeenPref);
+            PlayerPrefs.DeleteKey(SeenPref); PlayerPrefs.DeleteKey(KnownPref); PlayerPrefs.DeleteKey(WhosePref);
             PlayerPrefs.DeleteKey(PushedPref);
             PlayerPrefs.SetString(ErasePref, Math.Max(1, SaveSystem.Now).ToString("R", System.Globalization.CultureInfo.InvariantCulture));
             PlayerPrefs.SetString(EraseWhosePref, PlayCloud.KnownPlayer);

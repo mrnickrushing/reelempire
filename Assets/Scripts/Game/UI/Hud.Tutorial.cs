@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace ReelEmpire.Game
 {
     /// <summary>
-    /// The first run, in Marta's voice: a welcome card, then a speech bubble by her portrait that says what the
+    /// The first run, in Marta's voice: a speech bubble by her portrait, beside what it is about, that says what the
     /// guide's current step is about (the hand points at it), until the third berth is open. It can be skipped, it
     /// keeps its place in <see cref="GameState.tutorialStep"/> (0 new, 1 under way, 2 done), and a save already past
     /// those steps never sees it.
@@ -16,11 +16,11 @@ namespace ReelEmpire.Game
     {
         static readonly Dictionary<string, string> Coach = new Dictionary<string, string>
         {
-            { "cast", "That's your rowboat. <color=#1A6B8C>Tap it</color> and off it goes fishing!" },
+            { "cast", "I'm Marta. This jetty is yours now! <color=#1A6B8C>Tap the boat</color> to go fishing." },
             { "haul", "Fish on the quay! <color=#1A6B8C>Tap the porter</color> to carry the crate up to the hall." },
             { "sell", "Now <color=#1A6B8C>tap the truck</color>. It takes the fish to market, and that's money." },
             { "level5", "Tap the <color=#1A6B8C>number over the jetty</color>, then UPGRADE. Every level catches more." },
-            { "skipper", "Tired of tapping? In the same panel, <color=#1A6B8C>hire a skipper</color>. The first one's on me." },
+            { "skipper", "Tired of tapping? In the same panel, <color=#1A6B8C>hire a skipper</color> for the jetty. The first one's on me." },
             { "level10", "Keep going to <color=#1A6B8C>level 10</color>: the catch doubles. Milestones at 10, 25, 50 and 100 are worth chasing." },
             { "berth2", "Save up and tap <color=#1A6B8C>+ DOCK</color> out on the next pier. A new dock lands far more than the old one." },
             { "dock5", "The four circles at the bottom are your harbour: boats, porters, hall, market. The <color=#1A6B8C>red one is too slow</color>. Tap it and upgrade the porters." },
@@ -31,37 +31,57 @@ namespace ReelEmpire.Game
         };
         const string LastCoached = "berth3";
 
-        RectTransform _coach; Text _coachText; string _coachFor, _coachCounted;
+        RectTransform _coach; bool _coachNew; Text _coachText; string _coachFor, _coachCounted;
 
         void BuildTutorial()
         {
             var st = S.State;
             int last = Sim.Goals.FindIndex(g => g.Id == LastCoached);
             if (st.tutorialStep < 2 && st.goalIndex > last) st.tutorialStep = 2;
-            if (st.tutorialStep == 0) Welcome();
+            if (st.tutorialStep == 0)
+            {
+                st.tutorialStep = 1; Telemetry.Log("Tutorial.started");
+                if (HarbourView.Instance != null) CameraRig.Instance.StartAt(Beside(HarbourView.Instance.BoatAt(0)));
+            }
         }
 
+        const float FaceUp = 0.02f;
         Image Portrait(Transform parent, float size)
         {
             var disc = Ui.ArtImg("Portrait", parent, "badge", Ui.Blue, 0); disc.rectTransform.sizeDelta = new Vector2(size, size * 1.06f);
             var mask = Ui.Img("Mask", disc.transform, Color.white); mask.sprite = Ui.Circle; mask.rectTransform.Fill(size * 0.09f); mask.rectTransform.offsetMin = new Vector2(size * 0.09f, size * 0.15f);
             mask.gameObject.AddComponent<Mask>().showMaskGraphic = false;
             var face = Ui.Img("Face", mask.transform, Color.white); face.sprite = Resources.Load<Sprite>("UI/Faces/marta"); face.preserveAspect = true;
-            face.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -size * 0.2f), new Vector2(size * 1.55f, size * 1.55f));
+            face.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, FaceUp * size), new Vector2(size * 1.9f, size * 1.9f));
             return disc;
         }
 
-        void Welcome()
+        GameObject _gemsPill, _gemIcon, _condTag; RectTransform _shopNav;
+
+        /// <summary>The guide has got to this step (or Marta's lessons are over). Until then the screen keeps to what the step needs.</summary>
+        bool From(int step) { return S.State.tutorialStep == 2 || S.State.goalIndex >= step || S.State.harbours.Count > 1; }
+
+        /// <summary>The first steps have the harbour nearly to themselves: a boat, a porter, a truck. Half the players used to
+        /// leave a first screen with a card over it, four badges, five signs and a shop, before they had caught a fish.</summary>
+        void UpdateCalm()
         {
-            var card = Card(940, 560, "WELCOME, SKIPPER");
-            var p = Portrait(card, 220); p.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(50, 20), p.rectTransform.sizeDelta);
-            var t = Ui.Label("T", card, "I'm <color=#1A6B8C>Marta</color>. This old jetty on Stillwater Lake is yours now, and so is the rowboat.\n\nCatch fish, sell them, and we'll build this place into a fishing empire.", 34, Ui.Ink, TextAnchor.UpperLeft, false);
-            t.rectTransform.Place(new Vector2(0, 1), new Vector2(0, 1), new Vector2(300, -96), new Vector2(590, 280));
-            var go = Ui.Button("Go", card, "LET'S FISH!", Ui.Green, () => { S.State.tutorialStep = 1; Telemetry.Log("Tutorial.started"); CloseCard(); GameRoot.Instance.Save(); }, 46);
-            ((RectTransform)go.transform).Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(120, 40), new Vector2(420, 116));
-            var skip = Ui.Button("Skip", card, "SKIP", Ui.Off, () => { S.State.tutorialStep = 2; Telemetry.Log("Tutorial.skipped", ("Tutorial.at", "welcome")); CloseCard(); GameRoot.Instance.Save(); }, 30);
-            ((RectTransform)skip.transform).Place(new Vector2(0, 0), new Vector2(0, 0), new Vector2(50, 50), new Vector2(170, 80));
+            void Show(GameObject go, bool on) { if (go != null && go.activeSelf != on) go.SetActive(on); }
+            bool gems = From(4) || S.State.gems > 0 && From(3);
+            Show(_gemsPill, gems); Show(_gemIcon, gems);
+            Show(_condTag, From(5));
+            Show(_chain.gameObject, From(5));
+            Show(_shopNav.gameObject, From(6));
+            if (S.State.goalIndex < 12 && S.State.harbours.Count == 1 && CameraRig.Instance != null && !AnglingOpen && !TrophyHall.Open && _tryBar == null && HarbourView.Instance != null)
+            {
+                // Close to what the step is about; by the jetty while it is being built up; then the whole harbour.
+                if (From(6)) CameraRig.Instance.Steer(null);
+                else if (From(3)) CameraRig.Instance.Steer(Beside(HarbourView.Instance.BerthSign(0)) + new Vector3(2, 0, -9), 0.78f);
+                else { if (_pointing) _steer = Beside(_pointAt); if (_steer.HasValue) CameraRig.Instance.Steer(_steer, 0.62f, true); }
+            }
         }
+        Vector3? _steer;
+        /// <summary>The view's middle for something to tap: it stands left of the centre, Marta's words to the right of it.</summary>
+        static Vector3 Beside(Vector3 at) { return at + new Vector3(9f, 0, -3f); }
 
         void ShowCoach(string text)
         {
@@ -74,7 +94,7 @@ namespace ReelEmpire.Game
                 var x = Ui.Button("X", bubble.transform, "✕", Ui.Off, () => { Telemetry.Log("Tutorial.skipped", ("Tutorial.at", _coachFor ?? "coach")); S.State.tutorialStep = 2; GameRoot.Instance.Save(); }, 24);
                 ((RectTransform)x.transform).Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-8, -6), new Vector2(54, 54));
             }
-            _coachText.text = text;
+            _coachText.text = text; _coachNew = true;
             _coach.localScale = Vector3.one * 0.8f;      // pops in
             Sfx.Play("open", 0.35f);
         }
@@ -102,7 +122,7 @@ namespace ReelEmpire.Game
             }
             if (on && g != null)
             {
-                string line = S.GoalDone ? "Nicely done! <color=#1A6B8C>Tap CLAIM</color> on the goal card for your reward." : Coach[g.Id];
+                string line = S.GoalDone ? "Nicely done!" : Coach[g.Id];
                 string key = g.Id + (S.GoalDone ? "!" : "");
                 if (_coachFor != key)
                 {
@@ -116,7 +136,17 @@ namespace ReelEmpire.Game
             _coach.localScale = Vector3.Lerp(_coach.localScale, Vector3.one, 1 - Mathf.Exp(-14 * Time.unscaledDeltaTime));
             // The upgrade sheet takes the bottom of the screen: step up out of its way.
             float y = Mathf.Lerp(196, 384, 1 - Mathf.Clamp01(_sheetY / SheetHide));
-            _coach.anchoredPosition = new Vector2(-16, y);
+            var place = new Vector2(-16, y);
+            Vector2 at;
+            if (!From(3) && _pointing && Project(_pointAt, out at))
+            {
+                // Beside the boat, the porter or the truck itself, not in the far corner.
+                var c = ((RectTransform)transform).rect;
+                float inset = (Screen.width - SafeArea.Area.xMax) / Screen.width * c.width;      // she hangs from the safe area's corner
+                place = new Vector2(Mathf.Clamp(at.x + 90 + 700 - c.width + inset, 700 - c.width + 20 + inset, -16), Mathf.Clamp(at.y - 60, 30, c.height - 200));
+            }
+            _coach.anchoredPosition = _coachNew ? place : Vector2.Lerp(_coach.anchoredPosition, place, 1 - Mathf.Exp(-9 * Time.unscaledDeltaTime));
+            _coachNew = false;
         }
 
         // ---- lessons: the bigger parts of the game, each introduced once by Marta when it opens ----

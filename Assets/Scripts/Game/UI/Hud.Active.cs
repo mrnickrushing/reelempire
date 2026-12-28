@@ -204,7 +204,7 @@ namespace ReelEmpire.Game
             Frame("CHARTERS");
             float y = 0;
             int tickets = s.CharterTickets;
-            y = Entry(y, Ui.Ic("compass"), Ui.Ink, "Charter tickets: " + tickets,
+            y = Entry(y, Ui.Pic("charter"), Color.white, "Charter tickets: " + tickets,
                 "Five minutes of hand fishing back in a water you've sailed from, after one fish: the skipper knows where it lies, and its fish bite at any hour. Contracts pay tickets; or go for " + Sim.CharterGems + " gems.", null, Ui.Off, null, null);
             var waters = s.CharterWaters();
             if (waters.Count == 0) y = Entry(y, Ui.Ic("lock"), Ui.Dim, "Sail on first", "Charters go back to the waters you've left. Sail on to Alder River and the lake is a charter away.", null, Ui.Off, null, "LATER");

@@ -18,13 +18,13 @@ namespace ReelEmpire.Game
                 var o = s.State.orders[i]; int k = i; bool ready = o.have >= o.need;
                 var hd = Content.Harbour(o.harbour);
                 var sp = o.kind == (int)OrderKind.Species || o.kind == (int)OrderKind.Hand ? Book.Get(o.species) : null;
-                Sprite icon = sp != null ? SpeciesPicture(sp) : o.kind == (int)OrderKind.Product ? Ui.Ic("box") : Ui.Art("star");
+                Sprite icon = sp != null ? SpeciesPicture(sp) : Ui.Pic(o.kind == (int)OrderKind.Product ? "order" : "catch");
                 string where = o.harbour != s.H.id && hd != null ? "  (at " + hd.Name + ")" : "";
                 string pay = "+" + Format.Money(s.OrderCash(o)) + (o.gems > 0 ? " and " + o.gems + (o.gems == 1 ? " gem" : " gems") : "");
                 int tie = s.TieLevel(o.who);
                 string known = (tie > 0 ? "  <color=#1E9E4A>" + Sim.TieNames[tie] + " +" + Mathf.RoundToInt((float)(Sim.TieBonus[tie] * 100)) + "%</color>" : "") + (o.favourite ? "  <color=#C47A00>their favourite +" + Mathf.RoundToInt((float)(Sim.FavouriteBonus * 100)) + "%</color>" : "");
                 string blurb = ready ? "Ready to hand over: " + pay + "." : Format.Money(o.have) + " / " + Format.Money(o.need) + "  ·  pays " + pay + ".  " + s.OrderHint(o);
-                y = Entry(y, icon, sp != null || o.kind != (int)OrderKind.Product ? Color.white : Ui.Ink, o.who + " wants " + s.OrderText(o) + where + known, blurb,
+                y = Entry(y, icon, Color.white, o.who + " wants " + s.OrderText(o) + where, blurb + known,
                     ready ? "DELIVER" : "TURN DOWN", ready ? Ui.Gold : Ui.Blue,
                     ready ? (Action)(() =>
                     {
