@@ -46,7 +46,8 @@ namespace ReelEmpire.Game
             if (UnityEngine.Object.FindFirstObjectByType<EventSystem>() == null)
             {
                 var es = new GameObject("EventSystem");
-                es.AddComponent<EventSystem>();
+                // A finger may slide 2 mm and still press a button in a list (10 pixels is half a millimetre on a sharp phone).
+                es.AddComponent<EventSystem>().pixelDragThreshold = Mathf.Max(10, Mathf.RoundToInt(Screen.dpi * 0.08f));
                 es.AddComponent<InputSystemUIInputModule>();
             }
             return (RectTransform)go.transform;
@@ -235,12 +236,15 @@ namespace ReelEmpire.Game
         readonly Dictionary<int, Vector2> _touches = new Dictionary<int, Vector2>();
 
         Vector2 _downAt; float _downTime;
+        /// <summary>How far a finger may stray and still be tapping: 3 mm. It was 20 pixels, about 1 mm on a sharp phone, and
+        /// ordinary taps on the first boat did nothing.</summary>
+        static float Slop { get { return Mathf.Max(20f, (Screen.dpi > 0 ? Screen.dpi : 160f) * 0.12f); } }
         public void OnPointerDown(PointerEventData e) { _touches[e.pointerId] = e.position; _downAt = e.position; _downTime = Time.unscaledTime; }
         public void OnPointerUp(PointerEventData e)
         {
             _touches.Remove(e.pointerId);
             // A touch that barely moved and didn't linger is a tap on the world.
-            if (_touches.Count == 0 && (e.position - _downAt).sqrMagnitude < 20 * 20 && Time.unscaledTime - _downTime < 0.4f && Hud.Instance != null) Hud.Instance.TapWorld(e.position);
+            if (_touches.Count == 0 && (e.position - _downAt).magnitude < Slop && Time.unscaledTime - _downTime < 0.8f && Hud.Instance != null) Hud.Instance.TapWorld(e.position);
         }
 
         public void OnDrag(PointerEventData e)
@@ -268,10 +272,18 @@ namespace ReelEmpire.Game
         Rect _last;
         /// <summary>Editor only: pretend the screen has these insets (left/right, bottom, as shares of the screen) to check a notched phone.</summary>
         public static Vector2 DebugInset;
+        /// <summary>The safe area in pixels.</summary>
+        public static Rect Area
+        {
+            get
+            {
+                if (Application.isEditor && DebugInset != Vector2.zero) return new Rect(DebugInset.x * Screen.width, DebugInset.y * Screen.height, Screen.width * (1 - DebugInset.x * 2), Screen.height * (1 - DebugInset.y));
+                return Screen.safeArea;
+            }
+        }
         void Update()
         {
-            var sa = Screen.safeArea;
-            if (Application.isEditor && DebugInset != Vector2.zero) sa = new Rect(DebugInset.x * Screen.width, DebugInset.y * Screen.height, Screen.width * (1 - DebugInset.x * 2), Screen.height * (1 - DebugInset.y));
+            var sa = Area;
             if (sa == _last || Screen.width <= 0 || Screen.height <= 0) return;
             _last = sa;
             var rt = (RectTransform)transform;

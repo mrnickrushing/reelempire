@@ -32,7 +32,8 @@ namespace ReelEmpire.Core
 
         public double SkipperCost(HarbourState h, Stage stage, int berth = 0)
         {
-            if (!State.freeSkipperUsed) return 0;
+            // The free one is the skipper Marta promises, for a boat: hired for the porters first, her promise was broken.
+            if (!State.freeSkipperUsed && stage == Stage.Berth) return 0;
             double s = DefOf(h).Scale;
             switch (stage)
             {
@@ -170,8 +171,7 @@ namespace ReelEmpire.Core
             double cost = SkipperCost(h, stage, berth);
             if (h.cash + 1e-9 < cost) return false;
             h.cash -= cost;
-            State.freeSkipperUsed = true;
-            if (stage == Stage.Berth) h.berths[berth].skipper = true; else if (stage == Stage.Dock) h.dockSkipper = true; else h.marketSkipper = true;
+            if (stage == Stage.Berth) { State.freeSkipperUsed = true; h.berths[berth].skipper = true; } else if (stage == Stage.Dock) h.dockSkipper = true; else h.marketSkipper = true;
             Touch();
             return true;
         }

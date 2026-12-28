@@ -60,7 +60,7 @@ namespace ReelEmpire.EditorTools
             mi.materialImportMode = ModelImporterMaterialImportMode.None;
             mi.importAnimation = false; mi.importCameras = false; mi.importLights = false;
             mi.animationType = ModelImporterAnimationType.None;
-            mi.isReadable = assetPath.StartsWith("Assets/Resources/Models/Props/");     // the terminal's furniture is merged into the hall's mesh
+            mi.isReadable = true;       // Scenery merges them into a few big meshes: a phone refuses to merge a mesh it can't read (the Editor doesn't say)
             mi.meshCompression = ModelImporterMeshCompression.Medium;
             mi.importNormals = ModelImporterNormals.Import;
             mi.useFileScale = true;

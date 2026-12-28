@@ -70,8 +70,12 @@ namespace ReelEmpire.Game
         public static bool Checking { get { return _checking >= 0; } }
 
         // A sign-in check with no answer is asked again (posts and writes stay held until one comes).
+        static bool _readFailed; static float _readAgain;
+
         void Update()
         {
+            // The saved game couldn't be read (no signal at launch): asked again every minute, or nothing is backed up till the next launch.
+            if (_readFailed && _loading < 0 && Time.unscaledTime > _readAgain) { _readFailed = false; _readAgain = Time.unscaledTime + 60; Load(); }
             // Not while the player is answering Play's own sign-in (that answer, under its own ticket, settles it).
             if (_checking < 0 || Time.unscaledTime - _checking <= GiveUp) return;
             if (_asked != null && Time.unscaledTime - _checking <= 5 * 60f) return;
@@ -156,7 +160,7 @@ namespace ReelEmpire.Game
         {
             if (!Ready) return;
             _note = note ?? "";
-            _force |= force;
+            if (_dirty) _force |= force;      // nothing to send: a later save mustn't inherit the right to overwrite another device
             Flush();
         }
 
@@ -300,6 +304,7 @@ namespace ReelEmpire.Game
             string why;
             if (!Mine(answer, ref _loadTicket, out why)) return;
             _loading = -1;
+            _readFailed = true; if (_readAgain < Time.unscaledTime) _readAgain = Time.unscaledTime + 60;
             Debug.LogWarning("[PlayCloud] saved game not read: " + why);
         }
 

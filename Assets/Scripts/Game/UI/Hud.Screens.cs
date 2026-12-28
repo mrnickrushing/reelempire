@@ -25,7 +25,7 @@ namespace ReelEmpire.Game
             _nav["angling"] = NavButton(new Vector2(0, 0), new Vector2(84, 176), "FISH", Resources.Load<Sprite>("UI/Species/lake_largemouth_bass"), Color.white, OpenAngling, false);
             _nav["crew"] = NavButton(new Vector2(1, 0), new Vector2(-368, 16), "CREW", Resources.Load<Sprite>("UI/Faces/crew_brannock"), Color.white, () => Open(Page.Crew), true);
             BuildChristmasNav();
-            NavButton(new Vector2(1, 0), new Vector2(-226, 16), "SHOP", Ui.Art("gem"), Color.white, () => Open(Page.Shop), false);
+            _shopNav = NavButton(new Vector2(1, 0), new Vector2(-226, 16), "SHOP", Ui.Art("gem"), Color.white, () => Open(Page.Shop), false);
             NavButton(new Vector2(1, 0), new Vector2(-84, 16), "MORE", Ui.Ic("gear"), Ui.Ink, () => Open(Page.Settings), false);
             _screenRoot = Ui.Rect("Screen", _root); _screenRoot.Fill();
             // What is already open in this save is not news.
@@ -57,7 +57,8 @@ namespace ReelEmpire.Game
             // Each part of the game appears when the harbour has grown into it, with a word about what it is.
             foreach (var kv in _nav)
             {
-                bool open = s.Unlocked(kv.Key);
+                // A button comes with Marta's word about it, not before.
+                bool open = s.Unlocked(kv.Key) && (LessonFor(kv.Key) == null || s.State.seenFeatures.Contains(kv.Key));
                 if (kv.Value.gameObject.activeSelf != open) kv.Value.gameObject.SetActive(open);
                 float pop; _navPop.TryGetValue(kv.Key, out pop);
                 if (pop > 0) { pop = Mathf.Max(0, pop - Time.unscaledDeltaTime); _navPop[kv.Key] = pop; }
@@ -72,6 +73,8 @@ namespace ReelEmpire.Game
                 if (!s.Unlocked(f) || s.State.seenFeatures.Contains(f)) continue;
                 var lesson = LessonFor(f);
                 if (lesson != null && (SheetOpen || AnglingOpen)) break;      // Marta waits until the panel is put away
+                // One new thing at a time: six cards used to follow each other the moment her first lessons were done.
+                if (lesson != null) { if (Time.unscaledTime - _lessonAt < LessonGap) break; _lessonAt = Time.unscaledTime; }
                 s.State.seenFeatures.Add(f);
                 Sfx.Play("star", 0.7f); Haptics.Success();
                 if (lesson != null) ShowLesson(lesson, true); else Toast(Sim.FeatureNews(f));
@@ -83,6 +86,8 @@ namespace ReelEmpire.Game
             // Never over a cast or a fight (a card there takes the finger off the line), nor over another card.
             if (s.StarterOfferDue && !SheetOpen && !AnglingOpen && !ModalOpen) OfferStarter();
         }
+
+        const float LessonGap = 75f; float _lessonAt = -999f;
 
         public bool ScreenOpen { get { return _screen != Page.None; } }
 
@@ -117,9 +122,11 @@ namespace ReelEmpire.Game
             { "ORDERS", "The town wants fish. Fill an order for a big payment and gems on top of what the fish sell for." },
         };
 
+        string _framed; float _chestAt = -9;
         RectTransform Frame(string title, float listTop = 70)
         {
-            if (_list != null) _listY = _list.anchoredPosition.y;
+            if (_list != null && title == _framed) _listY = _list.anchoredPosition.y;      // the same page drawn again keeps its place; another starts at the top
+            _framed = title;
             Ui.Clear(_screenRoot);
             var dim = Ui.Img("Dim", _screenRoot, new Color(0.05f, 0.15f, 0.25f, 0.62f)); dim.raycastTarget = true; dim.rectTransform.Fill();
             dim.gameObject.AddComponent<Button>().onClick.AddListener(CloseScreen);
@@ -310,7 +317,7 @@ namespace ReelEmpire.Game
             double day = s.CardDayValue;
             string lasting = day > 0 ? " <color=#1A6B8C>For good:</color> a Rare hand on duty at your slowest stage adds about +" + Format.Money(day) + " a day at your pace." : "";
             y = Entry(y, Ui.Art("star"), Color.white, "Crew chest", (s.ChestFree ? "One card. Your free chest is ready." : "One card. The next free chest is ready in " + Format.Time(s.ChestIn) + ".") + lasting,
-                s.ChestFree ? "OPEN FREE" : Sim.ChestGems + " GEMS", s.ChestFree ? Ui.Gold : Ui.Grape, () => got(S.OpenChest(!S.ChestFree)), null, s.ChestFree);
+                s.ChestFree ? "OPEN FREE" : Sim.ChestGems + " GEMS", s.ChestFree ? Ui.Gold : Ui.Grape, () => { if (Time.unscaledTime - _chestAt < 0.7f) return; _chestAt = Time.unscaledTime; got(S.OpenChest(!S.ChestFree)); }, null, s.ChestFree);      // a double tap on OPEN FREE spent 40 gems
             var odds = Ui.Label("Odds", _list, "Odds: Common " + Sim.ChestOdds[0] + "%  ·  Rare " + Sim.ChestOdds[1] + "%  ·  Epic " + Sim.ChestOdds[2] + "%  ·  Legendary " + Sim.ChestOdds[3] + "%.  The " + Sim.ChestPity + "th chest without an Epic or better always holds one, and the " + Sim.LegendPity + "th without a Legendary holds Captain Brannock.", 24, Ui.Dim, TextAnchor.MiddleLeft, false);
             odds.rectTransform.Band(true, y, 44, 10); y -= 52;
             y = Entry(y, Ui.Ic("medal"), Ui.Ink, "Recruit tokens: " + s.State.tokens,
@@ -802,8 +809,10 @@ namespace ReelEmpire.Game
         /// <summary>A card with two buttons asking for a yes or a no.</summary>
         void Confirm(string title, string body, string yes, Color yesColour, Action onYes, string no = "CANCEL")
         {
-            var card = Card(880, 500, title);
-            var b = Ui.Label("B", card, body, 32, Ui.Ink, TextAnchor.UpperCenter, false); b.rectTransform.Band(true, -96, 220, 50);
+            bool lengthy = body.Length > 190;
+            var card = Card(lengthy ? 1100 : 880, lengthy ? 720 : 500, title);
+            var b = Ui.Label("B", card, body, 32, Ui.Ink, TextAnchor.UpperCenter, false); b.rectTransform.Band(true, -96, lengthy ? 440 : 220, 50);
+            b.resizeTextForBestFit = true; b.resizeTextMinSize = 24; b.resizeTextMaxSize = 32; b.verticalOverflow = VerticalWrapMode.Truncate;
             var y = Ui.Button("Yes", card, yes, yesColour, () => { CloseCard(); onYes(); }, 40); ((RectTransform)y.transform).Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(205, 44), new Vector2(380, 110));
             var n = Ui.Button("No", card, no, Ui.Off, CloseCard, 40); ((RectTransform)n.transform).Place(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-205, 44), new Vector2(380, 110));
         }

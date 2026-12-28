@@ -36,7 +36,7 @@ namespace ReelEmpire.Game
 
         void UpdateDaily(Sim s)
         {
-            var sp = s.FishOfTheDay;
+            var sp = From(6) ? s.FishOfTheDay : null;
             if (_fishDay.gameObject.activeSelf != (sp != null)) _fishDay.gameObject.SetActive(sp != null);
             if (sp != null)
             {

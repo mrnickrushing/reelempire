@@ -279,7 +279,12 @@ namespace ReelEmpire.Game
     public sealed class HoldButton : MonoBehaviour, UnityEngine.EventSystems.IPointerDownHandler, UnityEngine.EventSystems.IPointerUpHandler, UnityEngine.EventSystems.IPointerExitHandler
     {
         public Func<bool> Fire;
-        bool _down; float _next, _gap;
+        // Shared: every purchase draws the sheet again, and with it this button. The new one takes the finger over (a hold used to buy once).
+        static bool _down; static float _next, _gap;
+
+        void Awake() { if (_down && !Pressed) _down = false; }
+        static bool Pressed { get { var p = UnityEngine.InputSystem.Pointer.current; return p != null && p.press.isPressed; } }
+        void OnDisable() { if (!Pressed) _down = false; }
 
         public void OnPointerDown(UnityEngine.EventSystems.PointerEventData e) { _down = Fire != null && Fire(); _gap = 0.32f; _next = Time.unscaledTime + 0.42f; }
         public void OnPointerUp(UnityEngine.EventSystems.PointerEventData e) { _down = false; }
@@ -287,6 +292,7 @@ namespace ReelEmpire.Game
 
         void Update()
         {
+            if (_down && !Pressed) _down = false;      // the lift may have gone to the button this one replaced
             if (!_down || Time.unscaledTime < _next) return;
             if (!Fire()) { _down = false; return; }
             _gap = Mathf.Max(0.05f, _gap * 0.82f);

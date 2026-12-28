@@ -554,6 +554,9 @@ namespace ReelEmpire.Tests
         public void ACrateDriftsInAfterAWhileAndPaysOnce()
         {
             var s = TestGame.New();
+            s.Tick(Sim.BonusFirst * 2);
+            Assert.That(s.BonusAfloat, Is.False, "not while the first steps are being learnt");
+            s.State.goalIndex = 6;
             int seen = 0; s.BonusAppeared += () => seen++;
             s.Tick(Sim.BonusFirst - 5);
             Assert.That(s.BonusAfloat, Is.False);
@@ -609,6 +612,8 @@ namespace ReelEmpire.Tests
             var s = TestGame.New();
             foreach (var f in Sim.Features) Assert.That(s.Unlocked(f), Is.False, f);
             s.TapBerth(0); s.Tick(5);
+            Assert.That(s.Unlocked("book"), Is.False, "the first fish is not news: the porter is next");
+            s.State.goalIndex = 4;
             Assert.That(s.Unlocked("book"), Is.True);
             Assert.That(s.Unlocked("crew"), Is.False);
             s.H.cash = 1e12;

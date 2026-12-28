@@ -81,8 +81,9 @@ namespace ReelEmpire.Game
             // Gems.
             var gems = Ui.ArtImg("Gems", _root, "pill", Color.white, 62, 1.5f);
             gems.rectTransform.Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-22, -18), new Vector2(230, 92));
+            _gemsPill = gems.gameObject;
             _gems = Ui.Label("N", gems.transform, "0", 50, Ui.Ink, TextAnchor.MiddleCenter); _gems.rectTransform.Fill(); _gems.rectTransform.offsetMin = new Vector2(60, 8); _gems.rectTransform.offsetMax = new Vector2(-16, 0);
-            var gem = Ui.ArtImg("Gem", _root, "gem", Color.white, 0); gem.rectTransform.Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-190, -10), new Vector2(96, 100));
+            var gem = Ui.ArtImg("Gem", _root, "gem", Color.white, 0); _gemIcon = gem.gameObject; gem.rectTransform.Place(new Vector2(1, 1), new Vector2(1, 1), new Vector2(-190, -10), new Vector2(96, 100));
 
             // The Tide Boost: a round button under the gems; WATCH, or the time left.
             _boostRoot = Ui.Rect("BoostRoot", _root); _boostRoot.Fill();
@@ -97,6 +98,7 @@ namespace ReelEmpire.Game
             var cond = Ui.ArtImg("Cond", _root, "tag", Color.white, 30);
             cond.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -88), new Vector2(430, 58));
             _conditions = Ui.Label("Cond", cond.transform, "", 26, Ui.Ink, TextAnchor.MiddleCenter, false); _conditions.rectTransform.Fill(); _conditions.rectTransform.offsetMin = new Vector2(0, 4);
+            _condTag = cond.gameObject;
             BuildDaily();
             var ribbon = Ui.Ribbon("Ribbon", _root, Ui.Coral);
             ribbon.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -8), new Vector2(580, 104));
@@ -209,6 +211,7 @@ namespace ReelEmpire.Game
             UpdateRate();
             UpdateNav();
             UpdateTutorial();
+            UpdateCalm();
             if (_dirty) { _dirty = false; RefreshSheet(); }
         }
 
@@ -233,7 +236,7 @@ namespace ReelEmpire.Game
             if (AnglingOpen) return;
             var view = HarbourView.Instance; if (view == null) return;
             var cam = CameraRig.Instance.Cam; var h = H;
-            float best = 95f * Screen.height / 940f; best *= best;
+            float best = (From(3) ? 95f : 260f) * Screen.height / 940f; best *= best;      // the first steps: anywhere near will do
             Action act = null;
             Action<Vector3, Action> consider = (world, a) =>
             {
@@ -243,10 +246,11 @@ namespace ReelEmpire.Game
                 if (d < best) { best = d; act = a; }
             };
             for (int i = 0; i < h.berths.Count; i++) { int k = i; consider(view.BoatAt(i) - Vector3.up * 1.5f, () => TapBerth(k)); }
+            foreach (var b in _tapBubbles) if (b.gameObject.activeSelf && RectTransformUtility.RectangleContainsScreenPoint(b, screen)) { int k = _tapBubbles.IndexOf(b); best = 0; act = k < h.berths.Count ? (Action)(() => TapBerth(k)) : k == h.berths.Count ? TapDock : (Action)TapMarket; break; }
             for (int i = 0; i < h.haulers.Count; i++) consider(view.HaulerAt(i) - Vector3.up * 1.2f, TapDock);
             for (int i = 0; i < h.trucks.Count; i++) consider(view.TruckAt(i) - Vector3.up * 1.6f, TapMarket);
             if (S.BonusAfloat) consider(view.BonusAt, TakeBonus);
-            consider(view.TrophyHallAt, () => OpenHall());
+            if (From(3)) consider(view.TrophyHallAt, () => OpenHall());
             if (act != null) act(); else CloseSheet();
         }
 
@@ -254,10 +258,10 @@ namespace ReelEmpire.Game
         {
             Haptics.Light();
             if (H.berths[berth].skipper) { OpenSheet(Stage.Berth, berth); return; }
-            if (S.TapBerth(berth)) Sfx.Play("dispatch", 0.5f); else OpenSheet(Stage.Berth, berth);
+            if (S.TapBerth(berth)) Sfx.Play("dispatch", 0.5f); else if (From(3)) OpenSheet(Stage.Berth, berth);
         }
-        void TapDock() { if (H.dockSkipper) { OpenSheet(Stage.Dock, 0); return; } if (S.TapDock()) Sfx.Play("dispatch", 0.5f, 1.2f); else OpenSheet(Stage.Dock, 0); }
-        void TapMarket() { if (H.marketSkipper) { OpenSheet(Stage.Market, 0); return; } if (S.TapMarket()) Sfx.Play("dispatch", 0.5f, 0.85f); else OpenSheet(Stage.Market, 0); }
+        void TapDock() { if (H.dockSkipper) { OpenSheet(Stage.Dock, 0); return; } if (S.TapDock()) Sfx.Play("dispatch", 0.5f, 1.2f); else if (From(3)) OpenSheet(Stage.Dock, 0); }
+        void TapMarket() { if (H.marketSkipper) { OpenSheet(Stage.Market, 0); return; } if (S.TapMarket()) Sfx.Play("dispatch", 0.5f, 0.85f); else if (From(3)) OpenSheet(Stage.Market, 0); }
 
         // ---- cards over everything ----
 
@@ -314,7 +318,7 @@ namespace ReelEmpire.Game
             }, "STAY");
         }
 
-        static readonly string[] WayOut = { "X", "Close", "No", "Later", "Back" };
+        static readonly string[] WayOut = { "X", "Close", "No", "Later", "Back", "Ok", "OK" };
 
         /// <summary>Presses the first live ✕ / Close / No / Back button under <paramref name="root"/>.</summary>
         static bool PressWayOut(Transform root)

@@ -11,7 +11,7 @@ namespace ReelEmpire.Tests
         {
             var s = TestGame.New();
             Assert.IsNull(s.FishOfTheDay, "nothing before the book opens");
-            s.State.trips = 1;
+            s.State.trips = 1; s.State.goalIndex = 4;
             var sp = s.FishOfTheDay;
             Assert.NotNull(sp);
             Assert.That((int)sp.Rarity, Is.LessThanOrEqualTo((int)Rarity.Rare));

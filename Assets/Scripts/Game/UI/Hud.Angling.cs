@@ -134,6 +134,7 @@ namespace ReelEmpire.Game
         void UpdateAngling()
         {
             if (_cast == Cast.None) return;
+            if (ModalOpen) return;      // a card over the water: the fish waits
             if (_angRoot == null || AnglerView.Instance == null) { CloseAngling(); return; }      // closed from elsewhere
             var view = AnglerView.Instance;
             float dt = Time.unscaledDeltaTime, t = Time.unscaledTime;

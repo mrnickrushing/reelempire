@@ -114,16 +114,17 @@ namespace ReelEmpire.Game
             float w = rt.rect.width * rt.localScale.x, h = rt.rect.height * rt.localScale.y;
             float l = w * rt.pivot.x, r = w * (1 - rt.pivot.x), d = h * rt.pivot.y, u = h * (1 - rt.pivot.y);
             const float G = 8;
+            var safe = SafeArea.Area; float sl = safe.xMin / Screen.width * W, sr = (Screen.width - safe.xMax) / Screen.width * W, sb = safe.yMin / Screen.height * H;      // the fixed parts move in from the notch
             p.y = Mathf.Clamp(p.y, d + G, H - u - G);       // on the screen first, then out from under what is fixed
             // Top: push down (or sideways out of a corner). x0, x1 and the lowest y the block reaches.
-            p = Top(p, 0, 490, H - (_targetCard != null && _targetCard.gameObject.activeSelf ? 500 : 392), true, l, r, u, G);
+            p = Top(p, 0, 490 + sl, H - (_targetCard != null && _targetCard.gameObject.activeSelf || _task != null && _task.gameObject.activeSelf ? 510 : 392), true, l, r, u, G);
             p = Top(p, W / 2 - 335, W / 2 + 335, H - 162, null, l, r, u, G);
-            p = Top(p, W - 390, W, H - 270, false, l, r, u, G);
+            p = Top(p, W - 390 - sr, W, H - 270, false, l, r, u, G);
             // Bottom: push up.
-            p = Bottom(p, 0, 165, 380, true, l, r, d, G);
-            p = Bottom(p, 0, 500, 200, true, l, r, d, G);
-            p = Bottom(p, W / 2 - 400, W / 2 + 400, 212, null, l, r, d, G);
-            p = Bottom(p, W - 495, W, 200, false, l, r, d, G);
+            p = Bottom(p, 0, 165 + sl, 380 + sb, true, l, r, d, G);
+            p = Bottom(p, 0, 500 + sl, 200 + sb, true, l, r, d, G);
+            p = Bottom(p, W / 2 - 400, W / 2 + 400, 212 + sb, null, l, r, d, G);
+            p = Bottom(p, W - 495 - sr, W, 200 + sb, false, l, r, d, G);
             p.x = Mathf.Clamp(p.x, l + G, W - r - G);       // and never off the side of the screen
             return p;
         }
@@ -176,12 +177,12 @@ namespace ReelEmpire.Game
             for (int i = 1; i < h.berths.Count; i++) if (s.BerthRate(h, i) < s.BerthRate(h, weakBerth)) weakBerth = i;
             for (int i = 0; i < h.berths.Count; i++)
             {
-                SetSign(_berthSigns[i], view.BerthSign(i), h.berths[i].level.ToString(), s.Affordable(h, Stage.Berth, i) > 0, ShowSign(Stage.Berth, i, neck == Stage.Berth && i == weakBerth));
+                SetSign(_berthSigns[i], view.BerthSign(i), h.berths[i].level.ToString(), s.Affordable(h, Stage.Berth, i) > 0, From(3) && ShowSign(Stage.Berth, i, neck == Stage.Berth && i == weakBerth));
                 _berthSigns[i].Back.color = s.Worn(h, i) ? new Color(1f, 0.78f, 0.72f) : CompactSigns && neck == Stage.Berth && i == weakBerth ? new Color(1f, 0.86f, 0.8f) : Color.white;       // a worn hull shows on its sign
             }
-            SetSign(_dockSign, view.DockSign, h.dock.ToString(), s.Affordable(h, Stage.Dock) > 0, ShowSign(Stage.Dock, 0, neck == Stage.Dock));
-            SetSign(_hallSign, view.HallSign, h.hall.ToString(), s.Affordable(h, Stage.Hall) > 0, ShowSign(Stage.Hall, 0, false));
-            SetSign(_marketSign, view.MarketSign, h.market.ToString(), s.Affordable(h, Stage.Market) > 0, ShowSign(Stage.Market, 0, neck == Stage.Market));
+            SetSign(_dockSign, view.DockSign, h.dock.ToString(), s.Affordable(h, Stage.Dock) > 0, From(5) && ShowSign(Stage.Dock, 0, neck == Stage.Dock));
+            SetSign(_hallSign, view.HallSign, h.hall.ToString(), s.Affordable(h, Stage.Hall) > 0, From(5) && ShowSign(Stage.Hall, 0, false));
+            SetSign(_marketSign, view.MarketSign, h.market.ToString(), s.Affordable(h, Stage.Market) > 0, From(5) && ShowSign(Stage.Market, 0, neck == Stage.Market));
             foreach (var b in _berthSigns) StepRight(_dockSign.Rt, b.Rt);      // the dock's sign stands by the quay: seen from this angle it landed on a boat's
             if (_dockSign.Rt.gameObject.activeSelf) _dockSign.Rt.anchoredPosition = ClearOfHud(_dockSign.Rt, _dockSign.Rt.anchoredPosition);      // the step may have carried it under the fixed parts
             if (CompactSigns) { _dockSign.Back.color = neck == Stage.Dock ? new Color(1f, 0.86f, 0.8f) : Color.white; _marketSign.Back.color = neck == Stage.Market ? new Color(1f, 0.86f, 0.8f) : Color.white; }
@@ -200,7 +201,7 @@ namespace ReelEmpire.Game
             if (_nextSign != null)
             {
                 double cost = s.BerthUnlockCost(h); bool can = h.cash >= cost;
-                Put(_nextSign.Rt, view.NextBerthSign(h.berths.Count), true, true);
+                Put(_nextSign.Rt, view.NextBerthSign(h.berths.Count), From(5), true);
                 _nextSign.Label.text = can ? "+ DOCK  " + Format.Money(cost) : "+ DOCK  " + Format.Money(cost) + "  <size=22>" + Mathf.FloorToInt((float)(h.cash / cost * 100)) + "%</size>";
                 _nextSign.Label.rectTransform.offsetMax = new Vector2(-8, 0);
                 _nextSign.Back.color = can ? Ui.Gold : Color.white;
@@ -307,7 +308,7 @@ namespace ReelEmpire.Game
         void OnCaught(int berth, SpeciesDef sp, float kg, double units, bool first)
         {
             var view = HarbourView.Instance; if (view == null) return;
-            if (first && sp.Rarity >= Rarity.Rare || sp.Rarity >= Rarity.Epic) { BigCatch(sp, kg, first); return; }
+            if (first && sp.Rarity >= Rarity.Rare) { BigCatch(sp, kg, first); return; }      // the first of its kind; later ones say so over the boat (with Chum it was a card every tenth trip)
             if (first)
             {
                 string news = "New species: " + sp.Name + "  +" + Content.RarityGems[(int)sp.Rarity] + " gems";
@@ -340,7 +341,7 @@ namespace ReelEmpire.Game
         void BigCatch(SpeciesDef sp, float kg, bool first)
         {
             Sfx.Play("star", 1f); Haptics.Success();
-            if (ModalOpen || ScreenOpen) { _toastHeld = (first ? "New species: " : "") + sp.Name + "  " + kg.ToString(kg < 10 ? "0.0" : "0") + " kg"; return; }
+            if (ModalOpen || ScreenOpen || AnglingOpen) { _toastHeld = (first ? "New species: " : "") + sp.Name + "  " + kg.ToString(kg < 10 ? "0.0" : "0") + " kg"; return; }
             var card = Card(760, 640, sp.Rarity == Rarity.Legendary ? "A LEGEND!" : sp.Rarity == Rarity.Epic ? "EPIC CATCH!" : "RARE CATCH!");
             var rays = Ui.ArtImg("Rays", card, "rays", RarityInk[(int)sp.Rarity], 0); rays.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 60), new Vector2(520, 520));
             rays.gameObject.AddComponent<Spinner>();
@@ -412,6 +413,8 @@ namespace ReelEmpire.Game
 
         RectTransform _guide, _pointer; Text _guideText, _guideCount; Button _guideClaim; Image _guideBar;
 
+        bool _pointing; Vector3 _pointAt;
+
         void BuildGuide()
         {
             var g = Ui.ArtImg("Guide", _root, "plate", Color.white, 36);
@@ -428,6 +431,8 @@ namespace ReelEmpire.Game
             var hand = Ui.ArtImg("Pointer", _fx.parent, "hand", Color.white, 0);
             _pointer = hand.rectTransform; _pointer.anchorMin = _pointer.anchorMax = Vector2.zero; _pointer.pivot = new Vector2(0.3f, 1); _pointer.sizeDelta = new Vector2(90, 90);
         }
+
+        float _paysIn;
 
         void ClaimGoal()
         {
@@ -448,6 +453,10 @@ namespace ReelEmpire.Game
             if (g != null)
             {
                 bool done = s.GoalDone;
+                // Marta's steps pay by themselves a moment after they are done. They used to wait for CLAIM, and whoever missed
+                // the button was told to tap the boat for the rest of the day.
+                if (done && s.State.goalIndex < 12 && !ModalOpen && !AnglingOpen) { _paysIn += Time.unscaledDeltaTime; if (_paysIn > 0.7f) { _paysIn = 0; ClaimGoal(); return; } }
+                else _paysIn = 0;
                 _guideText.text = g.Text;
                 _guideCount.text = g.Need > 1 ? Format.Money(s.GoalHave) + " / " + Format.Money(g.Need) : "";
                 _guideBar.rectTransform.anchorMax = new Vector2((float)(s.GoalHave / g.Need), 1);
@@ -456,7 +465,7 @@ namespace ReelEmpire.Game
                 _guideText.rectTransform.sizeDelta = new Vector2(done ? 190 : 370, done ? 112 : 90);
                 // The hand points at what the step is about, for the first steps and while nothing else is open.
                 var view = HarbourView.Instance;
-                bool away = g.Id == "cast" && H.berths[0].sailing;      // the boat is already out: nothing to tap
+                bool away = g.Id == "cast" && H.berths[0].sailing || g.Id == "haul" && H.haulers[0].busy || g.Id == "sell" && H.trucks[0].busy;      // already on its way: nothing to tap
                 if (!done && !away && view != null && s.State.goalIndex < 12 && !SheetOpen && !ModalOpen && !ScreenOpen && (g.Point != Stage.Berth || g.PointBerth >= 0))
                 {
                     var h = H;
@@ -465,9 +474,17 @@ namespace ReelEmpire.Game
                         : g.Point == Stage.Hall ? view.HallSign
                         : g.PointBerth >= h.berths.Count ? view.NextBerthSign(h.berths.Count) : g.Id == "cast" ? view.BoatAt(g.PointBerth) : view.BerthSign(g.PointBerth);
                     Vector2 p;
-                    if (g.Id != "species5" && Project(at, out p)) { point = true; _pointer.anchoredPosition = p + new Vector2(0, -6 - Mathf.Abs(Mathf.Sin(Time.unscaledTime * 4)) * 16); }
+                    if (g.Id != "species5" && Project(at, out p))
+                    {
+                        point = true; _pointAt = at;
+                        // A sign may have stepped aside from its place: the hand goes to where it is.
+                        var sign = g.Point == Stage.Berth && g.Id != "cast" ? g.PointBerth < _berthSigns.Count ? _berthSigns[g.PointBerth] : _nextSign : at == view.DockSign ? _dockSign : at == view.MarketSign ? _marketSign : at == view.HallSign ? _hallSign : null;
+                        if (sign != null && sign.Rt.gameObject.activeSelf) p = sign.Rt.anchoredPosition + new Vector2(sign.Rt.rect.width * (0.5f - sign.Rt.pivot.x), 8);
+                        _pointer.anchoredPosition = p + new Vector2(0, -6 - Mathf.Abs(Mathf.Sin(Time.unscaledTime * 4)) * 16); 
+                    }
                 }
             }
+            _pointing = point;
             if (_pointer.gameObject.activeSelf != point) _pointer.gameObject.SetActive(point);
         }
     }

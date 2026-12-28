@@ -171,6 +171,7 @@ namespace ReelEmpire.Core
         public bool DismissOrder(int index)
         {
             if (index < 0 || index >= State.orders.Count) return false;
+            if (State.orders[index].have >= State.orders[index].need) return false;      // it filled while the question was up: that one is paid
             State.orders.RemoveAt(index);
             State.orderAt = RealNow() + OrderGap;
             Touch();

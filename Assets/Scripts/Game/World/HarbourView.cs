@@ -79,6 +79,24 @@ namespace ReelEmpire.Game
 
         bool _xmas;
 
+        int _freeIn;
+
+        /// <summary>The porters and trucks there aren't yet (a hire used to draw the whole harbour again, with a hitch).</summary>
+        void MakeCarriers(HarbourState h)
+        {
+            for (int i = _haulers.Count; i < h.haulers.Count; i++)
+            {
+                var t = Scenery.Hauler(_moving, i).transform; _haulers.Add(t); _haulTo.Add(0);
+                var load = Scenery.Crate(t); load.transform.localPosition = new Vector3(0, 0.95f, 0.55f); load.transform.localScale *= 0.6f; _haulLoads.Add(load.transform);
+            }
+            for (int i = _trucks.Count; i < h.trucks.Count; i++)
+            {
+                var t = Scenery.Truck(_moving).transform; _trucks.Add(t);
+                var load = t.Find("Load"); _truckLoads.Add(load);
+            }
+            _nHaul = h.haulers.Count; _nTruck = h.trucks.Count;
+        }
+
         void Rebuild()
         {
             for (int i = transform.childCount - 1; i >= 0; i--) Destroy(transform.GetChild(i).gameObject);
@@ -105,16 +123,7 @@ namespace ReelEmpire.Game
                 var crate = Scenery.Crate(_moving); crate.transform.position = Layout.Crate(i); _crates.Add(crate.transform);
                 _stacks.Add(Stack(i));
             }
-            for (int i = 0; i < h.haulers.Count; i++)
-            {
-                var t = Scenery.Hauler(_moving, i).transform; _haulers.Add(t); _haulTo.Add(0);
-                var load = Scenery.Crate(t); load.transform.localPosition = new Vector3(0, 0.95f, 0.55f); load.transform.localScale *= 0.6f; _haulLoads.Add(load.transform);
-            }
-            for (int i = 0; i < h.trucks.Count; i++)
-            {
-                var t = Scenery.Truck(_moving).transform; _trucks.Add(t);
-                var load = t.Find("Load"); _truckLoads.Add(load);
-            }
+            MakeCarriers(h);
             Parts(h, false);
             _rawPile = Scenery.Pile(_static, new Color(0.62f, 0.7f, 0.76f)).transform; _rawPile.position = new Vector3(12.2f, Layout.QuayY, -3.2f);
             _donePile = Scenery.Pile(_static, new Color(0.86f, 0.62f, 0.3f)).transform; _donePile.position = new Vector3(31.4f, Layout.QuayY, -1.2f);
@@ -325,9 +334,11 @@ namespace ReelEmpire.Game
         {
             var s = S; if (s == null) return;
             var h = H;
-            if (h.id != _harbour || S.ChristmasSeason != _xmas || h.berths.Count != _berths || h.haulers.Count != _nHaul || h.trucks.Count != _nTruck || WorksKey(h) != _worksKey) Rebuild();
+            if (h.id != _harbour || S.ChristmasSeason != _xmas || h.berths.Count != _berths || h.haulers.Count < _nHaul || h.trucks.Count < _nTruck || WorksKey(h) != _worksKey) { Rebuild(); _freeIn = 2; }
+            else if (h.haulers.Count != _nHaul || h.trucks.Count != _nTruck) MakeCarriers(h);
+            else if (_freeIn > 0 && --_freeIn == 0) Resources.UnloadUnusedAssets();      // the old harbour's meshes and materials don't go with its objects
             else if (GearKey(h) != _gearKey) Parts(h, true);      // a milestone: only that building is drawn again
-            else if ((_lookIn -= Time.unscaledDeltaTime) <= 0 || _lookNow) { _lookIn = 0.5f; _lookNow = false; if (LookKey() != _lookKey) Rebuild(); }
+            else if ((_lookIn -= Time.unscaledDeltaTime) <= 0 || _lookNow) { _lookIn = 0.5f; _lookNow = false; if (LookKey() != _lookKey) { Rebuild(); _freeIn = 2; } }
             float time = Time.time;
             // Dusk: the lamps come on one after another, and the lighthouse starts to turn.
             float night = s.Night;

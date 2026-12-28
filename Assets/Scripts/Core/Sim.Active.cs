@@ -47,7 +47,7 @@ namespace ReelEmpire.Core
         {
             get
             {
-                return State.errand == 0 && State.handCaught == 0 && State.sales >= 1 && State.goalIndex >= 3 && State.goalIndex <= 6
+                return State.errand == 0 && State.handCaught == 0 && State.sales >= 1 && State.goalIndex >= 7 && State.goalIndex <= 11
                     && State.harbours.Count == 1 && State.renovations == 0;
             }
         }

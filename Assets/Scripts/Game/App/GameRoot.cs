@@ -123,7 +123,7 @@ namespace ReelEmpire.Game
             if (Sim.State.tutorialStep == 2) Ads.Start();      // no advert SDK while Marta is still teaching
             Ads.Tick();
             Sfx.Christmas = Sim.ChristmasSeason;
-            Shader.SetGlobalFloat("_SnowCover", Sim.ChristmasSeason ? 1 : 0);
+            Shader.SetGlobalFloat("_SnowCover", Sim.ChristmasSeason && !TrophyHall.Open ? 1 : 0);      // not on the hall's own floor
             Sfx.TickMusic(Sim.Night, Time.unscaledDeltaTime);
             Sfx.TickAmbience(Sim.Night, Time.unscaledDeltaTime);
             if ((_saveIn -= Time.unscaledDeltaTime) <= 0) { _saveIn = 10f; Save(); }
@@ -189,6 +189,7 @@ namespace ReelEmpire.Game
         {
             Sim = new Sim(state) { UtcOffset = System.TimeZoneInfo.Local.GetUtcOffset(System.DateTime.Now).TotalSeconds };
             AwaySeconds = 0;
+            AnglerView.Hide(); TrophyHall.Hide(); HarbourView.PreviewId = null;      // or the camera stays locked where they put it
             if (HarbourView.Instance != null) Destroy(HarbourView.Instance.gameObject);
             if (Hud.Instance != null) Destroy(Hud.Instance.gameObject);
             HarbourView.Create(transform);

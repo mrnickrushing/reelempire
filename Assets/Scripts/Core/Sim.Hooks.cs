@@ -123,6 +123,7 @@ namespace ReelEmpire.Core
         void TickBonus(double dt)
         {
             if (State.bonusLeft > 0) { State.bonusLeft -= dt; if (State.bonusLeft <= 0) State.bonusIn = NextBonusIn(); return; }
+            if (State.goalIndex < 6 && State.harbours.Count == 1) return;      // not while the first steps are being learnt: it pulled the eye from the boat
             if (State.bonusIn <= 0) State.bonusIn = BonusFirst;
             State.bonusIn -= dt;
             if (State.bonusIn <= 0) { State.bonusLeft = BonusStays; State.bonusSeed = (int)(Roll() * 1000000); BonusAppeared?.Invoke(); }
@@ -195,9 +196,9 @@ namespace ReelEmpire.Core
             bool coached = State.goalIndex >= 12;       // Marta's twelve steps come first: nothing new is thrown in while she is teaching
             switch (feature)
             {
-                case "book": return State.trips > 0;
+                case "book": return State.trips > 0 && State.goalIndex >= 4 || veteran;
                 case "christmas": return ChristmasActive;
-                case "awards": return State.goalIndex >= 3 || veteran;
+                case "awards": return State.goalIndex >= 6 || veteran;
                 case "today": return State.goalIndex >= 5 || veteran;
                 case "boost": return State.goalIndex >= 7 || State.boostUsedAt.Count > 0 || veteran;
                 case "crew": return berths >= 3 || State.crew.Count > 0 || veteran;
@@ -210,7 +211,7 @@ namespace ReelEmpire.Core
                 case "angling": return berths >= 2 && coached || veteran || State.errand >= 2;      // Marta's errand hands over the rod early
                 case "contracts": return berths >= 4 && coached || veteran;
                 case "wear": return berths >= 3 && coached || veteran;
-                case "research": return State.notes > 0 || State.research.Count > 0 || veteran;
+                case "research": return State.notes > 0 && coached || State.research.Count > 0 || veteran;
                 case "orders": return berths >= 4 || State.ordersDone > 0 || State.orders.Count > 0 || veteran;
                 case "warps": return veteran;      // not in Features: no news card, the shop says when they open
             }

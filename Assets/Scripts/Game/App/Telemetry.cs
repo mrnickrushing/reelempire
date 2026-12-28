@@ -245,11 +245,12 @@ namespace ReelEmpire.Game
             if (s.State.renovations != _renovations) { _renovations = s.State.renovations; Send("Harbour.renovated"); }
             if (s.State.harbours.Count != _harbours) { _harbours = s.State.harbours.Count; Send("Harbour.opened"); }
 
-            _frameSum += Time.unscaledDeltaTime; _frames++;
+            if (Time.unscaledDeltaTime < 1f) { _frameSum += Time.unscaledDeltaTime; _frames++; }
             if ((_sampleIn -= Time.unscaledDeltaTime) <= 0)
             {
                 float fps = _frames / Mathf.Max(0.001f, _frameSum);
-                Send("Performance.sample", fps, ("Performance.fps", Mathf.RoundToInt(fps).ToString(CultureInfo.InvariantCulture)), ("Performance.screen", Screen.width + "x" + Screen.height));
+                Send("Performance.sample", fps, ("Performance.fps", Mathf.RoundToInt(fps).ToString(CultureInfo.InvariantCulture)), ("Performance.screen", Screen.width + "x" + Screen.height),
+                    ("Performance.hz", Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value).ToString(CultureInfo.InvariantCulture)), ("Performance.renderScale", FrameBudget.Scale.ToString("0.00", CultureInfo.InvariantCulture)), ("Performance.batterySaver", FrameBudget.BatterySaver ? "true" : "false"));
                 _sampleIn = SampleEvery; _frameSum = 0; _frames = 0;
             }
             if ((_sendIn -= Time.unscaledDeltaTime) <= 0 || _queue.Count >= BatchMax) { _sendIn = SendEvery; Flush(); }
@@ -328,16 +329,21 @@ namespace ReelEmpire.Game
             _sending = false;
         }
 
+        bool _wasPaused;
+
         void OnApplicationPause(bool paused)
         {
             if (paused)
             {
+                _wasPaused = true;
                 Send("Session.paused");
                 Keep();
                 Flush();
             }
-            else
+            else if (_wasPaused)      // the phone also says "not paused" once at launch: every sitting was counted twice
             {
+                _wasPaused = false;
+                _frameSum = 0; _frames = 0; _sampleIn = Mathf.Max(_sampleIn, 30);
                 _sessionId = Guid.NewGuid().ToString();   // back after a while: a new sitting
                 _sittingStart = Time.realtimeSinceStartup;
                 _errorsThisSitting.Clear();

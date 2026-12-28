@@ -25,6 +25,8 @@ namespace ReelEmpire.Tests
             var s = Clocked();
             Assert.IsFalse(s.ErrandDue, "not before the first sale");
             s.State.sales = 1; s.State.goalIndex = 3;
+            Assert.IsFalse(s.ErrandDue, "nor while the first dock is being learnt");
+            s.State.goalIndex = 7;
             Assert.IsTrue(s.ErrandDue);
             var fish = s.StartErrand();
             Assert.AreEqual(Rarity.Common, fish.Rarity);
